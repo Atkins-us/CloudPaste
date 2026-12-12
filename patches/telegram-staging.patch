@@ -103,3 +103,67 @@ index 0000000..59540da
 +  const subPath = segments.slice(1).join("/");
 +  return { path: `/r2/${stagingDir}${subPath ? `/${subPath}` : ""}`, staging: true };
 +}
+diff --git a/backend/src/storage/drivers/telegram/TelegramStorageDriver.js b/backend/src/storage/drivers/telegram/TelegramStorageDriver.js
+index 32bca27..a976316 100644
+--- a/backend/src/storage/drivers/telegram/TelegramStorageDriver.js
++++ b/backend/src/storage/drivers/telegram/TelegramStorageDriver.js
+@@ -410,27 +410,38 @@ export class TelegramStorageDriver extends BaseDriver {
+               try {
+                 for (const part of orderedParts) {
+                   if (aborter.signal.aborted) break;
+-
+-                  const downloadUrl = await driver._getFileDownloadUrl(part.fileId, { signal: aborter.signal });
+-                  const resp = await driver._fetchTelegramDownloadResponse(
+-                    downloadUrl,
+-                    { method: "GET" },
+-                    { signal: aborter.signal, partNo: part.partNo },
+-                  );
+-                  if (!resp.ok || !resp.body) {
+-                    throw new DriverError("TELEGRAM 下载分片失败", {
+-                      status: ApiStatus.BAD_GATEWAY,
+-                      code: "DRIVER_ERROR.TELEGRAM_DOWNLOAD_FAILED",
+-                      expose: false,
+-                      details: { status: resp.status, partNo: part.partNo },
+-                    });
+-                  }
+-
+-                  const reader = resp.body.getReader();
+-                  while (true) {
+-                    const { value, done } = await reader.read();
+-                    if (done) break;
+-                    if (value) controller.enqueue(value);
++                  // 分片级断点续传：中途断流时按已收字节 Range 续拉，最多 8 次
++                  let received = 0;
++                  const partSize = Number(part.size) || 0;
++                  for (let attempt = 1; ; attempt++) {
++                    try {
++                      const downloadUrl = await driver._getFileDownloadUrl(part.fileId, { signal: aborter.signal });
++                      const headers = new Headers();
++                      if (received > 0) headers.set("Range", `bytes=${received}-`);
++                      const resp = await driver._fetchTelegramDownloadResponse(
++                        downloadUrl,
++                        { method: "GET", headers },
++                        { signal: aborter.signal, partNo: part.partNo },
++                      );
++                      if (!resp.ok || !resp.body) throw new Error(`part ${part.partNo} http ${resp.status}`);
++                      let skip = received > 0 && resp.status !== 206 ? received : 0;
++                      const reader = resp.body.getReader();
++                      while (true) {
++                        const { value, done } = await reader.read();
++                        if (done) break;
++                        if (!value) continue;
++                        if (skip > 0) {
++                          if (value.length <= skip) { skip -= value.length; continue; }
++                          const v = value.subarray(skip); skip = 0;
++                          received += v.length; controller.enqueue(v);
++                        } else { received += value.length; controller.enqueue(value); }
++                      }
++                      if (!partSize || received >= partSize) break;
++                      throw new Error(`part ${part.partNo} short read ${received}/${partSize}`);
++                    } catch (e) {
++                      if (aborter.signal.aborted || attempt >= 8) throw e;
++                      await new Promise(r => setTimeout(r, Math.min(5000, 500 * attempt)));
++                    }
+                   }
+                 }
+                 controller.close();
