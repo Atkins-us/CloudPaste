@@ -130,6 +130,7 @@ import { STORAGE_STRATEGIES } from "@/modules/storage-core/drivers/types.js";
 import { resolveDriverByConfigId } from "@/modules/storage-core/drivers/registry.js";
 import { useShareUploadController } from "@/modules/upload";
 import { normalizeFsPath } from "@/utils/fsPathUtils.js";
+import { resolveTelegramStagingRoute } from "@/modules/fs/telegramStagingRoute.js";
 
 // 导入插件管理器
 import { createUppyPluginManager } from "@/modules/storage-core/uppy/UppyPluginManager.js";
@@ -270,6 +271,9 @@ const getMountRootFromPath = (path) => {
   return `/${segments[0]}`;
 };
 
+const effectiveUploadPath = computed(() => resolveTelegramStagingRoute(props.currentPath).path);
+const isStagingRoute = computed(() => resolveTelegramStagingRoute(props.currentPath).staging);
+
 const ensureMountsLoaded = async () => {
   if (mountsCache.value.length || mountsLoading.value) return;
   mountsLoading.value = true;
@@ -294,7 +298,9 @@ const getStorageConfigIdForCurrentPath = async () => {
 };
 
 const ensureStorageConfigForCurrentPath = async () => {
-  const id = await getStorageConfigIdForCurrentPath();
+  const id = isStagingRoute.value
+    ? await (async () => { await ensureMountsLoaded(); const r = getMountRootFromPath(effectiveUploadPath.value); return mountsCache.value.find((i) => i.mount_path === r)?.storage_config_id || null; })()
+    : await getStorageConfigIdForCurrentPath();
   if (!id) throw new Error(t("file.messages.noStorageConfig"));
 
   // 1) 尝试通过通用 storageConfigsStore 加载配置（可能对非 admin 返回 403）
@@ -446,7 +452,7 @@ const getServerResumeConfig = () => ({
   matchThreshold: 0.8,
   timeWindow: 24,
   showConfirmDialog: true,
-  currentPath: props.currentPath,
+  currentPath: effectiveUploadPath.value,
   maxSelectionOptions: 5,
   showMatchScore: true,
   shouldUseMultipart: () => uploadMethod.value === 'multipart',
@@ -471,6 +477,7 @@ const configureUploadMethod = async () => {
     const storageConfigId = await ensureStorageConfigForCurrentPath();
     const driver = resolveDriverByConfigId(storageConfigId);
     enforceUploadMethodByDriver(driver);
+    if (isStagingRoute.value) uploadMethod.value = "multipart";
     driverStrategy.value = strategyMap[uploadMethod.value] || STORAGE_STRATEGIES.BACKEND_STREAM;
     if (
       driver?.fs?.applyFsUploader &&
@@ -480,7 +487,7 @@ const configureUploadMethod = async () => {
         driverStrategy.value === STORAGE_STRATEGIES.BACKEND_FORM)
     ) {
       disposeFsAdapterHandle();
-      const handle = driver.fs.applyFsUploader(uppyInstance.value, { strategy: driverStrategy.value, path: props.currentPath });
+      const handle = driver.fs.applyFsUploader(uppyInstance.value, { strategy: driverStrategy.value, path: effectiveUploadPath.value });
       fsAdapterHandle = handle ? { ...handle, mode: handle.mode || driverStrategy.value } : null;
     }
   } catch (e) {
@@ -803,13 +810,14 @@ const startUpload = async () => {
       log.warn("[Uppy] startUpload 驱动解析失败", e);
     }
 
+    if (isStagingRoute.value) uploadMethod.value = "multipart";
     driverStrategy.value = strategyMap[uploadMethod.value] || STORAGE_STRATEGIES.BACKEND_STREAM;
 
     disposeFsSession();
     resetBackendProgressTracking();
     fsUploadSession = createFsUploadSession({
       storageConfigId,
-      fsOptions: { strategy: driverStrategy.value, path: props.currentPath },
+      fsOptions: { strategy: driverStrategy.value, path: effectiveUploadPath.value },
       uppy: uppyInstance.value,
       events: {
         onProgress: (progress) => {
