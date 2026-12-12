@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
 import { copyToClipboard } from "@/utils/clipboard.js";
 import { useFsService } from "@/modules/fs";
 import { createLogger } from "@/utils/logger.js";
+import { segmentedDownload } from "./segmentedDownload.js";
 
 /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
 
@@ -48,8 +49,13 @@ export function useFileOperations() {
       loading.value = true;
       error.value = null;
 
-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
-      if (item.downloadUrl) {
+      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
+        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
+          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+        });
+        document.title = "CloudPaste";
+      } else if (item.downloadUrl) {
         const link = document.createElement("a");
         link.href = item.downloadUrl;
         link.download = item.name || "";
