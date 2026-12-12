@@ -1,6 +1,6 @@
 // 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
 // 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
-const SEG = 64 * 1024 * 1024;
+const SEG = 32 * 1024 * 1024;
 export async function segmentedDownload(url, name, size, onProgress) {
   let writable = null, opfsFile = null;
   try {
@@ -19,7 +19,11 @@ export async function segmentedDownload(url, name, size, onProgress) {
         const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
         if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
         const b = await r.arrayBuffer();
-        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+        if (b.byteLength !== end - start + 1) {
+          let hint = "";
+          try { hint = new TextDecoder().decode(b.slice(0, 120)).replace(/\s+/g, " "); } catch {}
+          throw new Error(`段大小不符 ${b.byteLength} 状态${r.status} 类型${r.headers.get("content-type")} ${hint}`);
+        }
         buf = b;
       } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
     }
