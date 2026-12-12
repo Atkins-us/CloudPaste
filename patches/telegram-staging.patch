@@ -2800,3 +2800,2563 @@ index 3680217..2304bd2 100644
 ++++         const link = document.createElement("a");
 ++++         link.href = item.downloadUrl;
 ++++         link.download = item.name || "";
+diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+new file mode 100644
+index 0000000..b4a0697
+--- /dev/null
++++ b/frontend/src/composables/file-system/segmentedDownload.js
+@@ -0,0 +1,55 @@
++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++// 32MB 段、4 路并发 Range 拉取，段内断流续拉，OPFS 按偏移落盘拼装后保存。
++const SEG = 32 * 1024 * 1024;
++const PARALLEL = 4;
++export async function segmentedDownload(url, name, size, onProgress) {
++  let writable = null, opfsFile = null;
++  try {
++    const root = await navigator.storage.getDirectory();
++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++    writable = await fh.createWritable();
++    opfsFile = fh;
++  } catch { writable = null; }
++  const segs = [];
++  for (let s = 0; s < size; s += SEG) segs.push([s, Math.min(size - 1, s + SEG - 1)]);
++  const memParts = new Array(segs.length);
++  let doneBytes = 0, next = 0;
++  const worker = async () => {
++    while (next < segs.length) {
++      const idx = next++;
++      const [start, end] = segs[idx];
++      const chunks = [];
++      let got = 0, fails = 0;
++      while (got < end - start + 1) {
++        try {
++          const r = await fetch(url, { headers: { Range: `bytes=${start + got}-${end}` }, credentials: "include" });
++          if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++          const b = await r.arrayBuffer();
++          if (!b.byteLength) throw new Error("空响应");
++          const take = Math.min(b.byteLength, end - start + 1 - got);
++          chunks.push(take === b.byteLength ? b : b.slice(0, take));
++          got += take; fails = 0;
++          onProgress && onProgress(Math.min(size, doneBytes + got), size);
++        } catch (e) {
++          if (++fails > 30) throw e;
++          await new Promise(r => setTimeout(r, Math.min(8000, 1000 * fails)));
++        }
++      }
++      if (writable) {
++        let pos = start;
++        for (const c of chunks) { await writable.write({ type: "write", position: pos, data: c }); pos += c.byteLength; }
++      } else memParts[idx] = chunks;
++      doneBytes += got;
++      onProgress && onProgress(doneBytes, size);
++    }
++  };
++  await Promise.all(Array.from({ length: Math.min(PARALLEL, segs.length) }, worker));
++  let blob;
++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++  else blob = new Blob(memParts.flat());
++  const a = document.createElement("a");
++  a.href = URL.createObjectURL(blob);
++  a.download = name || "download";
++  document.body.appendChild(a); a.click(); a.remove();
++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++}
+diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+index 4c6cd90..2e7bc72 100644
+--- a/frontend/src/composables/file-system/useFileOperations.js
++++ b/frontend/src/composables/file-system/useFileOperations.js
+@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+ import { copyToClipboard } from "@/utils/clipboard.js";
+ import { useFsService } from "@/modules/fs";
+ import { createLogger } from "@/utils/logger.js";
++import { segmentedDownload } from "./segmentedDownload.js";
+ 
+ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+ 
+@@ -48,8 +49,20 @@ export function useFileOperations() {
+       loading.value = true;
+       error.value = null;
+ 
+-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+-      if (item.downloadUrl) {
++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++      if (Number(item.size) > 80 * 1024 * 1024) {
++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
++        const bar = document.createElement("div");
++        bar.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.92);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)";
++        bar.textContent = "分段下载 0%（请勿关闭页面）";
++        document.body.appendChild(bar);
++        try {
++          await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
++            bar.textContent = `分段下载 ${Math.floor(d / t * 100)}%（请勿关闭页面）`;
++          });
++          bar.textContent = "下载完成";
++        } finally { setTimeout(() => bar.remove(), 3000); }
++      } else if (item.downloadUrl) {
+         const link = document.createElement("a");
+         link.href = item.downloadUrl;
+         link.download = item.name || "";
+diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
+index 3680217..eff11be 100644
+--- a/patches/telegram-staging.patch
++++ b/patches/telegram-staging.patch
+@@ -344,3 +344,2459 @@ index 2091b60..7dadbe8 100644
+        },
+        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
+        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++new file mode 100644
++index 0000000..388cf99
++--- /dev/null
+++++ b/frontend/src/composables/file-system/segmentedDownload.js
++@@ -0,0 +1,39 @@
+++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++const SEG = 64 * 1024 * 1024;
+++export async function segmentedDownload(url, name, size, onProgress) {
+++  let writable = null, opfsFile = null;
+++  try {
+++    const root = await navigator.storage.getDirectory();
+++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++    writable = await fh.createWritable();
+++    opfsFile = fh;
+++  } catch { writable = null; }
+++  const parts = [];
+++  let done = 0;
+++  for (let start = 0; start < size; start += SEG) {
+++    const end = Math.min(size - 1, start + SEG - 1);
+++    let buf = null, lastErr = null;
+++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++      try {
+++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++        const b = await r.arrayBuffer();
+++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++        buf = b;
+++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++    }
+++    if (!buf) throw lastErr || new Error("分段下载失败");
+++    if (writable) await writable.write(buf); else parts.push(buf);
+++    done += buf.byteLength;
+++    onProgress && onProgress(done, size);
+++  }
+++  let blob;
+++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++  else blob = new Blob(parts);
+++  const a = document.createElement("a");
+++  a.href = URL.createObjectURL(blob);
+++  a.download = name || "download";
+++  document.body.appendChild(a); a.click(); a.remove();
+++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++}
++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++index 4c6cd90..26291f0 100644
++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++ b/frontend/src/composables/file-system/useFileOperations.js
++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++ import { copyToClipboard } from "@/utils/clipboard.js";
++ import { useFsService } from "@/modules/fs";
++ import { createLogger } from "@/utils/logger.js";
+++import { segmentedDownload } from "./segmentedDownload.js";
++ 
++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++ 
++@@ -48,8 +49,13 @@ export function useFileOperations() {
++       loading.value = true;
++       error.value = null;
++ 
++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++-      if (item.downloadUrl) {
+++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
+++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
+++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++        });
+++        document.title = "CloudPaste";
+++      } else if (item.downloadUrl) {
++         const link = document.createElement("a");
++         link.href = item.downloadUrl;
++         link.download = item.name || "";
++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++new file mode 100644
++index 0000000..388cf99
++--- /dev/null
+++++ b/frontend/src/composables/file-system/segmentedDownload.js
++@@ -0,0 +1,39 @@
+++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++const SEG = 64 * 1024 * 1024;
+++export async function segmentedDownload(url, name, size, onProgress) {
+++  let writable = null, opfsFile = null;
+++  try {
+++    const root = await navigator.storage.getDirectory();
+++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++    writable = await fh.createWritable();
+++    opfsFile = fh;
+++  } catch { writable = null; }
+++  const parts = [];
+++  let done = 0;
+++  for (let start = 0; start < size; start += SEG) {
+++    const end = Math.min(size - 1, start + SEG - 1);
+++    let buf = null, lastErr = null;
+++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++      try {
+++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++        const b = await r.arrayBuffer();
+++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++        buf = b;
+++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++    }
+++    if (!buf) throw lastErr || new Error("分段下载失败");
+++    if (writable) await writable.write(buf); else parts.push(buf);
+++    done += buf.byteLength;
+++    onProgress && onProgress(done, size);
+++  }
+++  let blob;
+++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++  else blob = new Blob(parts);
+++  const a = document.createElement("a");
+++  a.href = URL.createObjectURL(blob);
+++  a.download = name || "download";
+++  document.body.appendChild(a); a.click(); a.remove();
+++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++}
++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++index 4c6cd90..9156a0e 100644
++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++ b/frontend/src/composables/file-system/useFileOperations.js
++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++ import { copyToClipboard } from "@/utils/clipboard.js";
++ import { useFsService } from "@/modules/fs";
++ import { createLogger } from "@/utils/logger.js";
+++import { segmentedDownload } from "./segmentedDownload.js";
++ 
++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++ 
++@@ -48,8 +49,14 @@ export function useFileOperations() {
++       loading.value = true;
++       error.value = null;
++ 
++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++-      if (item.downloadUrl) {
+++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++      if (Number(item.size) > 80 * 1024 * 1024) {
+++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
+++        await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
+++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++        });
+++        document.title = "CloudPaste";
+++      } else if (item.downloadUrl) {
++         const link = document.createElement("a");
++         link.href = item.downloadUrl;
++         link.download = item.name || "";
++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
++index 3680217..50ecea1 100644
++--- a/patches/telegram-staging.patch
+++++ b/patches/telegram-staging.patch
++@@ -344,3 +344,76 @@ index 2091b60..7dadbe8 100644
++        },
++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
+++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++new file mode 100644
+++index 0000000..388cf99
+++--- /dev/null
++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++@@ -0,0 +1,39 @@
++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++const SEG = 64 * 1024 * 1024;
++++export async function segmentedDownload(url, name, size, onProgress) {
++++  let writable = null, opfsFile = null;
++++  try {
++++    const root = await navigator.storage.getDirectory();
++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++    writable = await fh.createWritable();
++++    opfsFile = fh;
++++  } catch { writable = null; }
++++  const parts = [];
++++  let done = 0;
++++  for (let start = 0; start < size; start += SEG) {
++++    const end = Math.min(size - 1, start + SEG - 1);
++++    let buf = null, lastErr = null;
++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++      try {
++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++        const b = await r.arrayBuffer();
++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++        buf = b;
++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++    }
++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++    if (writable) await writable.write(buf); else parts.push(buf);
++++    done += buf.byteLength;
++++    onProgress && onProgress(done, size);
++++  }
++++  let blob;
++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++  else blob = new Blob(parts);
++++  const a = document.createElement("a");
++++  a.href = URL.createObjectURL(blob);
++++  a.download = name || "download";
++++  document.body.appendChild(a); a.click(); a.remove();
++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++}
+++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++index 4c6cd90..26291f0 100644
+++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++ import { copyToClipboard } from "@/utils/clipboard.js";
+++ import { useFsService } from "@/modules/fs";
+++ import { createLogger } from "@/utils/logger.js";
++++import { segmentedDownload } from "./segmentedDownload.js";
+++ 
+++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++ 
+++@@ -48,8 +49,13 @@ export function useFileOperations() {
+++       loading.value = true;
+++       error.value = null;
+++ 
+++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++-      if (item.downloadUrl) {
++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++        });
++++        document.title = "CloudPaste";
++++      } else if (item.downloadUrl) {
+++         const link = document.createElement("a");
+++         link.href = item.downloadUrl;
+++         link.download = item.name || "";
++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++new file mode 100644
++index 0000000..388cf99
++--- /dev/null
+++++ b/frontend/src/composables/file-system/segmentedDownload.js
++@@ -0,0 +1,39 @@
+++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++const SEG = 64 * 1024 * 1024;
+++export async function segmentedDownload(url, name, size, onProgress) {
+++  let writable = null, opfsFile = null;
+++  try {
+++    const root = await navigator.storage.getDirectory();
+++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++    writable = await fh.createWritable();
+++    opfsFile = fh;
+++  } catch { writable = null; }
+++  const parts = [];
+++  let done = 0;
+++  for (let start = 0; start < size; start += SEG) {
+++    const end = Math.min(size - 1, start + SEG - 1);
+++    let buf = null, lastErr = null;
+++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++      try {
+++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++        const b = await r.arrayBuffer();
+++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++        buf = b;
+++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++    }
+++    if (!buf) throw lastErr || new Error("分段下载失败");
+++    if (writable) await writable.write(buf); else parts.push(buf);
+++    done += buf.byteLength;
+++    onProgress && onProgress(done, size);
+++  }
+++  let blob;
+++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++  else blob = new Blob(parts);
+++  const a = document.createElement("a");
+++  a.href = URL.createObjectURL(blob);
+++  a.download = name || "download";
+++  document.body.appendChild(a); a.click(); a.remove();
+++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++}
++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++index 4c6cd90..2e7bc72 100644
++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++ b/frontend/src/composables/file-system/useFileOperations.js
++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++ import { copyToClipboard } from "@/utils/clipboard.js";
++ import { useFsService } from "@/modules/fs";
++ import { createLogger } from "@/utils/logger.js";
+++import { segmentedDownload } from "./segmentedDownload.js";
++ 
++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++ 
++@@ -48,8 +49,20 @@ export function useFileOperations() {
++       loading.value = true;
++       error.value = null;
++ 
++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++-      if (item.downloadUrl) {
+++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++      if (Number(item.size) > 80 * 1024 * 1024) {
+++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
+++        const bar = document.createElement("div");
+++        bar.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.92);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)";
+++        bar.textContent = "分段下载 0%（请勿关闭页面）";
+++        document.body.appendChild(bar);
+++        try {
+++          await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
+++            bar.textContent = `分段下载 ${Math.floor(d / t * 100)}%（请勿关闭页面）`;
+++          });
+++          bar.textContent = "下载完成";
+++        } finally { setTimeout(() => bar.remove(), 3000); }
+++      } else if (item.downloadUrl) {
++         const link = document.createElement("a");
++         link.href = item.downloadUrl;
++         link.download = item.name || "";
++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
++index 3680217..912152e 100644
++--- a/patches/telegram-staging.patch
+++++ b/patches/telegram-staging.patch
++@@ -344,3 +344,231 @@ index 2091b60..7dadbe8 100644
++        },
++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
+++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++new file mode 100644
+++index 0000000..388cf99
+++--- /dev/null
++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++@@ -0,0 +1,39 @@
++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++const SEG = 64 * 1024 * 1024;
++++export async function segmentedDownload(url, name, size, onProgress) {
++++  let writable = null, opfsFile = null;
++++  try {
++++    const root = await navigator.storage.getDirectory();
++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++    writable = await fh.createWritable();
++++    opfsFile = fh;
++++  } catch { writable = null; }
++++  const parts = [];
++++  let done = 0;
++++  for (let start = 0; start < size; start += SEG) {
++++    const end = Math.min(size - 1, start + SEG - 1);
++++    let buf = null, lastErr = null;
++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++      try {
++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++        const b = await r.arrayBuffer();
++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++        buf = b;
++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++    }
++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++    if (writable) await writable.write(buf); else parts.push(buf);
++++    done += buf.byteLength;
++++    onProgress && onProgress(done, size);
++++  }
++++  let blob;
++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++  else blob = new Blob(parts);
++++  const a = document.createElement("a");
++++  a.href = URL.createObjectURL(blob);
++++  a.download = name || "download";
++++  document.body.appendChild(a); a.click(); a.remove();
++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++}
+++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++index 4c6cd90..26291f0 100644
+++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++ import { copyToClipboard } from "@/utils/clipboard.js";
+++ import { useFsService } from "@/modules/fs";
+++ import { createLogger } from "@/utils/logger.js";
++++import { segmentedDownload } from "./segmentedDownload.js";
+++ 
+++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++ 
+++@@ -48,8 +49,13 @@ export function useFileOperations() {
+++       loading.value = true;
+++       error.value = null;
+++ 
+++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++-      if (item.downloadUrl) {
++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++        });
++++        document.title = "CloudPaste";
++++      } else if (item.downloadUrl) {
+++         const link = document.createElement("a");
+++         link.href = item.downloadUrl;
+++         link.download = item.name || "";
+++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++new file mode 100644
+++index 0000000..388cf99
+++--- /dev/null
++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++@@ -0,0 +1,39 @@
++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++const SEG = 64 * 1024 * 1024;
++++export async function segmentedDownload(url, name, size, onProgress) {
++++  let writable = null, opfsFile = null;
++++  try {
++++    const root = await navigator.storage.getDirectory();
++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++    writable = await fh.createWritable();
++++    opfsFile = fh;
++++  } catch { writable = null; }
++++  const parts = [];
++++  let done = 0;
++++  for (let start = 0; start < size; start += SEG) {
++++    const end = Math.min(size - 1, start + SEG - 1);
++++    let buf = null, lastErr = null;
++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++      try {
++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++        const b = await r.arrayBuffer();
++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++        buf = b;
++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++    }
++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++    if (writable) await writable.write(buf); else parts.push(buf);
++++    done += buf.byteLength;
++++    onProgress && onProgress(done, size);
++++  }
++++  let blob;
++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++  else blob = new Blob(parts);
++++  const a = document.createElement("a");
++++  a.href = URL.createObjectURL(blob);
++++  a.download = name || "download";
++++  document.body.appendChild(a); a.click(); a.remove();
++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++}
+++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++index 4c6cd90..9156a0e 100644
+++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++ import { copyToClipboard } from "@/utils/clipboard.js";
+++ import { useFsService } from "@/modules/fs";
+++ import { createLogger } from "@/utils/logger.js";
++++import { segmentedDownload } from "./segmentedDownload.js";
+++ 
+++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++ 
+++@@ -48,8 +49,14 @@ export function useFileOperations() {
+++       loading.value = true;
+++       error.value = null;
+++ 
+++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++-      if (item.downloadUrl) {
++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++      if (Number(item.size) > 80 * 1024 * 1024) {
++++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
++++        await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++        });
++++        document.title = "CloudPaste";
++++      } else if (item.downloadUrl) {
+++         const link = document.createElement("a");
+++         link.href = item.downloadUrl;
+++         link.download = item.name || "";
+++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
+++index 3680217..50ecea1 100644
+++--- a/patches/telegram-staging.patch
++++++ b/patches/telegram-staging.patch
+++@@ -344,3 +344,76 @@ index 2091b60..7dadbe8 100644
+++        },
+++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
+++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++++new file mode 100644
++++index 0000000..388cf99
++++--- /dev/null
+++++++ b/frontend/src/composables/file-system/segmentedDownload.js
++++@@ -0,0 +1,39 @@
+++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++++const SEG = 64 * 1024 * 1024;
+++++export async function segmentedDownload(url, name, size, onProgress) {
+++++  let writable = null, opfsFile = null;
+++++  try {
+++++    const root = await navigator.storage.getDirectory();
+++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++++    writable = await fh.createWritable();
+++++    opfsFile = fh;
+++++  } catch { writable = null; }
+++++  const parts = [];
+++++  let done = 0;
+++++  for (let start = 0; start < size; start += SEG) {
+++++    const end = Math.min(size - 1, start + SEG - 1);
+++++    let buf = null, lastErr = null;
+++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++++      try {
+++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++++        const b = await r.arrayBuffer();
+++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++++        buf = b;
+++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++++    }
+++++    if (!buf) throw lastErr || new Error("分段下载失败");
+++++    if (writable) await writable.write(buf); else parts.push(buf);
+++++    done += buf.byteLength;
+++++    onProgress && onProgress(done, size);
+++++  }
+++++  let blob;
+++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++++  else blob = new Blob(parts);
+++++  const a = document.createElement("a");
+++++  a.href = URL.createObjectURL(blob);
+++++  a.download = name || "download";
+++++  document.body.appendChild(a); a.click(); a.remove();
+++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++++}
++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++++index 4c6cd90..26291f0 100644
++++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++++ b/frontend/src/composables/file-system/useFileOperations.js
++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++++ import { copyToClipboard } from "@/utils/clipboard.js";
++++ import { useFsService } from "@/modules/fs";
++++ import { createLogger } from "@/utils/logger.js";
+++++import { segmentedDownload } from "./segmentedDownload.js";
++++ 
++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++++ 
++++@@ -48,8 +49,13 @@ export function useFileOperations() {
++++       loading.value = true;
++++       error.value = null;
++++ 
++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++++-      if (item.downloadUrl) {
+++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
+++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
+++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++++        });
+++++        document.title = "CloudPaste";
+++++      } else if (item.downloadUrl) {
++++         const link = document.createElement("a");
++++         link.href = item.downloadUrl;
++++         link.download = item.name || "";
++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++new file mode 100644
++index 0000000..703e8f1
++--- /dev/null
+++++ b/frontend/src/composables/file-system/segmentedDownload.js
++@@ -0,0 +1,43 @@
+++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++const SEG = 32 * 1024 * 1024;
+++export async function segmentedDownload(url, name, size, onProgress) {
+++  let writable = null, opfsFile = null;
+++  try {
+++    const root = await navigator.storage.getDirectory();
+++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++    writable = await fh.createWritable();
+++    opfsFile = fh;
+++  } catch { writable = null; }
+++  const parts = [];
+++  let done = 0;
+++  for (let start = 0; start < size; start += SEG) {
+++    const end = Math.min(size - 1, start + SEG - 1);
+++    let buf = null, lastErr = null;
+++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++      try {
+++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++        const b = await r.arrayBuffer();
+++        if (b.byteLength !== end - start + 1) {
+++          let hint = "";
+++          try { hint = new TextDecoder().decode(b.slice(0, 120)).replace(/\s+/g, " "); } catch {}
+++          throw new Error(`段大小不符 ${b.byteLength} 状态${r.status} 类型${r.headers.get("content-type")} ${hint}`);
+++        }
+++        buf = b;
+++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++    }
+++    if (!buf) throw lastErr || new Error("分段下载失败");
+++    if (writable) await writable.write(buf); else parts.push(buf);
+++    done += buf.byteLength;
+++    onProgress && onProgress(done, size);
+++  }
+++  let blob;
+++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++  else blob = new Blob(parts);
+++  const a = document.createElement("a");
+++  a.href = URL.createObjectURL(blob);
+++  a.download = name || "download";
+++  document.body.appendChild(a); a.click(); a.remove();
+++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++}
++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++index 4c6cd90..2e7bc72 100644
++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++ b/frontend/src/composables/file-system/useFileOperations.js
++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++ import { copyToClipboard } from "@/utils/clipboard.js";
++ import { useFsService } from "@/modules/fs";
++ import { createLogger } from "@/utils/logger.js";
+++import { segmentedDownload } from "./segmentedDownload.js";
++ 
++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++ 
++@@ -48,8 +49,20 @@ export function useFileOperations() {
++       loading.value = true;
++       error.value = null;
++ 
++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++-      if (item.downloadUrl) {
+++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++      if (Number(item.size) > 80 * 1024 * 1024) {
+++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
+++        const bar = document.createElement("div");
+++        bar.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.92);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)";
+++        bar.textContent = "分段下载 0%（请勿关闭页面）";
+++        document.body.appendChild(bar);
+++        try {
+++          await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
+++            bar.textContent = `分段下载 ${Math.floor(d / t * 100)}%（请勿关闭页面）`;
+++          });
+++          bar.textContent = "下载完成";
+++        } finally { setTimeout(() => bar.remove(), 3000); }
+++      } else if (item.downloadUrl) {
++         const link = document.createElement("a");
++         link.href = item.downloadUrl;
++         link.download = item.name || "";
++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
++index 3680217..9fef29d 100644
++--- a/patches/telegram-staging.patch
+++++ b/patches/telegram-staging.patch
++@@ -344,3 +344,547 @@ index 2091b60..7dadbe8 100644
++        },
++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
+++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++new file mode 100644
+++index 0000000..388cf99
+++--- /dev/null
++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++@@ -0,0 +1,39 @@
++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++const SEG = 64 * 1024 * 1024;
++++export async function segmentedDownload(url, name, size, onProgress) {
++++  let writable = null, opfsFile = null;
++++  try {
++++    const root = await navigator.storage.getDirectory();
++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++    writable = await fh.createWritable();
++++    opfsFile = fh;
++++  } catch { writable = null; }
++++  const parts = [];
++++  let done = 0;
++++  for (let start = 0; start < size; start += SEG) {
++++    const end = Math.min(size - 1, start + SEG - 1);
++++    let buf = null, lastErr = null;
++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++      try {
++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++        const b = await r.arrayBuffer();
++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++        buf = b;
++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++    }
++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++    if (writable) await writable.write(buf); else parts.push(buf);
++++    done += buf.byteLength;
++++    onProgress && onProgress(done, size);
++++  }
++++  let blob;
++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++  else blob = new Blob(parts);
++++  const a = document.createElement("a");
++++  a.href = URL.createObjectURL(blob);
++++  a.download = name || "download";
++++  document.body.appendChild(a); a.click(); a.remove();
++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++}
+++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++index 4c6cd90..26291f0 100644
+++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++ import { copyToClipboard } from "@/utils/clipboard.js";
+++ import { useFsService } from "@/modules/fs";
+++ import { createLogger } from "@/utils/logger.js";
++++import { segmentedDownload } from "./segmentedDownload.js";
+++ 
+++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++ 
+++@@ -48,8 +49,13 @@ export function useFileOperations() {
+++       loading.value = true;
+++       error.value = null;
+++ 
+++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++-      if (item.downloadUrl) {
++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++        });
++++        document.title = "CloudPaste";
++++      } else if (item.downloadUrl) {
+++         const link = document.createElement("a");
+++         link.href = item.downloadUrl;
+++         link.download = item.name || "";
+++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++new file mode 100644
+++index 0000000..388cf99
+++--- /dev/null
++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++@@ -0,0 +1,39 @@
++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++const SEG = 64 * 1024 * 1024;
++++export async function segmentedDownload(url, name, size, onProgress) {
++++  let writable = null, opfsFile = null;
++++  try {
++++    const root = await navigator.storage.getDirectory();
++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++    writable = await fh.createWritable();
++++    opfsFile = fh;
++++  } catch { writable = null; }
++++  const parts = [];
++++  let done = 0;
++++  for (let start = 0; start < size; start += SEG) {
++++    const end = Math.min(size - 1, start + SEG - 1);
++++    let buf = null, lastErr = null;
++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++      try {
++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++        const b = await r.arrayBuffer();
++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++        buf = b;
++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++    }
++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++    if (writable) await writable.write(buf); else parts.push(buf);
++++    done += buf.byteLength;
++++    onProgress && onProgress(done, size);
++++  }
++++  let blob;
++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++  else blob = new Blob(parts);
++++  const a = document.createElement("a");
++++  a.href = URL.createObjectURL(blob);
++++  a.download = name || "download";
++++  document.body.appendChild(a); a.click(); a.remove();
++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++}
+++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++index 4c6cd90..9156a0e 100644
+++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++ import { copyToClipboard } from "@/utils/clipboard.js";
+++ import { useFsService } from "@/modules/fs";
+++ import { createLogger } from "@/utils/logger.js";
++++import { segmentedDownload } from "./segmentedDownload.js";
+++ 
+++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++ 
+++@@ -48,8 +49,14 @@ export function useFileOperations() {
+++       loading.value = true;
+++       error.value = null;
+++ 
+++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++-      if (item.downloadUrl) {
++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++      if (Number(item.size) > 80 * 1024 * 1024) {
++++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
++++        await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++        });
++++        document.title = "CloudPaste";
++++      } else if (item.downloadUrl) {
+++         const link = document.createElement("a");
+++         link.href = item.downloadUrl;
+++         link.download = item.name || "";
+++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
+++index 3680217..50ecea1 100644
+++--- a/patches/telegram-staging.patch
++++++ b/patches/telegram-staging.patch
+++@@ -344,3 +344,76 @@ index 2091b60..7dadbe8 100644
+++        },
+++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
+++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++++new file mode 100644
++++index 0000000..388cf99
++++--- /dev/null
+++++++ b/frontend/src/composables/file-system/segmentedDownload.js
++++@@ -0,0 +1,39 @@
+++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++++const SEG = 64 * 1024 * 1024;
+++++export async function segmentedDownload(url, name, size, onProgress) {
+++++  let writable = null, opfsFile = null;
+++++  try {
+++++    const root = await navigator.storage.getDirectory();
+++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++++    writable = await fh.createWritable();
+++++    opfsFile = fh;
+++++  } catch { writable = null; }
+++++  const parts = [];
+++++  let done = 0;
+++++  for (let start = 0; start < size; start += SEG) {
+++++    const end = Math.min(size - 1, start + SEG - 1);
+++++    let buf = null, lastErr = null;
+++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++++      try {
+++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++++        const b = await r.arrayBuffer();
+++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++++        buf = b;
+++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++++    }
+++++    if (!buf) throw lastErr || new Error("分段下载失败");
+++++    if (writable) await writable.write(buf); else parts.push(buf);
+++++    done += buf.byteLength;
+++++    onProgress && onProgress(done, size);
+++++  }
+++++  let blob;
+++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++++  else blob = new Blob(parts);
+++++  const a = document.createElement("a");
+++++  a.href = URL.createObjectURL(blob);
+++++  a.download = name || "download";
+++++  document.body.appendChild(a); a.click(); a.remove();
+++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++++}
++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++++index 4c6cd90..26291f0 100644
++++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++++ b/frontend/src/composables/file-system/useFileOperations.js
++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++++ import { copyToClipboard } from "@/utils/clipboard.js";
++++ import { useFsService } from "@/modules/fs";
++++ import { createLogger } from "@/utils/logger.js";
+++++import { segmentedDownload } from "./segmentedDownload.js";
++++ 
++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++++ 
++++@@ -48,8 +49,13 @@ export function useFileOperations() {
++++       loading.value = true;
++++       error.value = null;
++++ 
++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++++-      if (item.downloadUrl) {
+++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
+++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
+++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++++        });
+++++        document.title = "CloudPaste";
+++++      } else if (item.downloadUrl) {
++++         const link = document.createElement("a");
++++         link.href = item.downloadUrl;
++++         link.download = item.name || "";
+++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++new file mode 100644
+++index 0000000..388cf99
+++--- /dev/null
++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++@@ -0,0 +1,39 @@
++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++const SEG = 64 * 1024 * 1024;
++++export async function segmentedDownload(url, name, size, onProgress) {
++++  let writable = null, opfsFile = null;
++++  try {
++++    const root = await navigator.storage.getDirectory();
++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++    writable = await fh.createWritable();
++++    opfsFile = fh;
++++  } catch { writable = null; }
++++  const parts = [];
++++  let done = 0;
++++  for (let start = 0; start < size; start += SEG) {
++++    const end = Math.min(size - 1, start + SEG - 1);
++++    let buf = null, lastErr = null;
++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++      try {
++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++        const b = await r.arrayBuffer();
++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++        buf = b;
++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++    }
++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++    if (writable) await writable.write(buf); else parts.push(buf);
++++    done += buf.byteLength;
++++    onProgress && onProgress(done, size);
++++  }
++++  let blob;
++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++  else blob = new Blob(parts);
++++  const a = document.createElement("a");
++++  a.href = URL.createObjectURL(blob);
++++  a.download = name || "download";
++++  document.body.appendChild(a); a.click(); a.remove();
++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++}
+++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++index 4c6cd90..2e7bc72 100644
+++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++ import { copyToClipboard } from "@/utils/clipboard.js";
+++ import { useFsService } from "@/modules/fs";
+++ import { createLogger } from "@/utils/logger.js";
++++import { segmentedDownload } from "./segmentedDownload.js";
+++ 
+++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++ 
+++@@ -48,8 +49,20 @@ export function useFileOperations() {
+++       loading.value = true;
+++       error.value = null;
+++ 
+++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++-      if (item.downloadUrl) {
++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++      if (Number(item.size) > 80 * 1024 * 1024) {
++++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
++++        const bar = document.createElement("div");
++++        bar.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.92);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)";
++++        bar.textContent = "分段下载 0%（请勿关闭页面）";
++++        document.body.appendChild(bar);
++++        try {
++++          await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
++++            bar.textContent = `分段下载 ${Math.floor(d / t * 100)}%（请勿关闭页面）`;
++++          });
++++          bar.textContent = "下载完成";
++++        } finally { setTimeout(() => bar.remove(), 3000); }
++++      } else if (item.downloadUrl) {
+++         const link = document.createElement("a");
+++         link.href = item.downloadUrl;
+++         link.download = item.name || "";
+++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
+++index 3680217..912152e 100644
+++--- a/patches/telegram-staging.patch
++++++ b/patches/telegram-staging.patch
+++@@ -344,3 +344,231 @@ index 2091b60..7dadbe8 100644
+++        },
+++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
+++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++++new file mode 100644
++++index 0000000..388cf99
++++--- /dev/null
+++++++ b/frontend/src/composables/file-system/segmentedDownload.js
++++@@ -0,0 +1,39 @@
+++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++++const SEG = 64 * 1024 * 1024;
+++++export async function segmentedDownload(url, name, size, onProgress) {
+++++  let writable = null, opfsFile = null;
+++++  try {
+++++    const root = await navigator.storage.getDirectory();
+++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++++    writable = await fh.createWritable();
+++++    opfsFile = fh;
+++++  } catch { writable = null; }
+++++  const parts = [];
+++++  let done = 0;
+++++  for (let start = 0; start < size; start += SEG) {
+++++    const end = Math.min(size - 1, start + SEG - 1);
+++++    let buf = null, lastErr = null;
+++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++++      try {
+++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++++        const b = await r.arrayBuffer();
+++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++++        buf = b;
+++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++++    }
+++++    if (!buf) throw lastErr || new Error("分段下载失败");
+++++    if (writable) await writable.write(buf); else parts.push(buf);
+++++    done += buf.byteLength;
+++++    onProgress && onProgress(done, size);
+++++  }
+++++  let blob;
+++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++++  else blob = new Blob(parts);
+++++  const a = document.createElement("a");
+++++  a.href = URL.createObjectURL(blob);
+++++  a.download = name || "download";
+++++  document.body.appendChild(a); a.click(); a.remove();
+++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++++}
++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++++index 4c6cd90..26291f0 100644
++++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++++ b/frontend/src/composables/file-system/useFileOperations.js
++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++++ import { copyToClipboard } from "@/utils/clipboard.js";
++++ import { useFsService } from "@/modules/fs";
++++ import { createLogger } from "@/utils/logger.js";
+++++import { segmentedDownload } from "./segmentedDownload.js";
++++ 
++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++++ 
++++@@ -48,8 +49,13 @@ export function useFileOperations() {
++++       loading.value = true;
++++       error.value = null;
++++ 
++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++++-      if (item.downloadUrl) {
+++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
+++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
+++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++++        });
+++++        document.title = "CloudPaste";
+++++      } else if (item.downloadUrl) {
++++         const link = document.createElement("a");
++++         link.href = item.downloadUrl;
++++         link.download = item.name || "";
++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++++new file mode 100644
++++index 0000000..388cf99
++++--- /dev/null
+++++++ b/frontend/src/composables/file-system/segmentedDownload.js
++++@@ -0,0 +1,39 @@
+++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++++const SEG = 64 * 1024 * 1024;
+++++export async function segmentedDownload(url, name, size, onProgress) {
+++++  let writable = null, opfsFile = null;
+++++  try {
+++++    const root = await navigator.storage.getDirectory();
+++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++++    writable = await fh.createWritable();
+++++    opfsFile = fh;
+++++  } catch { writable = null; }
+++++  const parts = [];
+++++  let done = 0;
+++++  for (let start = 0; start < size; start += SEG) {
+++++    const end = Math.min(size - 1, start + SEG - 1);
+++++    let buf = null, lastErr = null;
+++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++++      try {
+++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++++        const b = await r.arrayBuffer();
+++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++++        buf = b;
+++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++++    }
+++++    if (!buf) throw lastErr || new Error("分段下载失败");
+++++    if (writable) await writable.write(buf); else parts.push(buf);
+++++    done += buf.byteLength;
+++++    onProgress && onProgress(done, size);
+++++  }
+++++  let blob;
+++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++++  else blob = new Blob(parts);
+++++  const a = document.createElement("a");
+++++  a.href = URL.createObjectURL(blob);
+++++  a.download = name || "download";
+++++  document.body.appendChild(a); a.click(); a.remove();
+++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++++}
++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++++index 4c6cd90..9156a0e 100644
++++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++++ b/frontend/src/composables/file-system/useFileOperations.js
++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++++ import { copyToClipboard } from "@/utils/clipboard.js";
++++ import { useFsService } from "@/modules/fs";
++++ import { createLogger } from "@/utils/logger.js";
+++++import { segmentedDownload } from "./segmentedDownload.js";
++++ 
++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++++ 
++++@@ -48,8 +49,14 @@ export function useFileOperations() {
++++       loading.value = true;
++++       error.value = null;
++++ 
++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++++-      if (item.downloadUrl) {
+++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++++      if (Number(item.size) > 80 * 1024 * 1024) {
+++++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
+++++        await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
+++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++++        });
+++++        document.title = "CloudPaste";
+++++      } else if (item.downloadUrl) {
++++         const link = document.createElement("a");
++++         link.href = item.downloadUrl;
++++         link.download = item.name || "";
++++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
++++index 3680217..50ecea1 100644
++++--- a/patches/telegram-staging.patch
+++++++ b/patches/telegram-staging.patch
++++@@ -344,3 +344,76 @@ index 2091b60..7dadbe8 100644
++++        },
++++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
++++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
+++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++++new file mode 100644
+++++index 0000000..388cf99
+++++--- /dev/null
++++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++++@@ -0,0 +1,39 @@
++++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++++const SEG = 64 * 1024 * 1024;
++++++export async function segmentedDownload(url, name, size, onProgress) {
++++++  let writable = null, opfsFile = null;
++++++  try {
++++++    const root = await navigator.storage.getDirectory();
++++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++++    writable = await fh.createWritable();
++++++    opfsFile = fh;
++++++  } catch { writable = null; }
++++++  const parts = [];
++++++  let done = 0;
++++++  for (let start = 0; start < size; start += SEG) {
++++++    const end = Math.min(size - 1, start + SEG - 1);
++++++    let buf = null, lastErr = null;
++++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++++      try {
++++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++++        const b = await r.arrayBuffer();
++++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++++        buf = b;
++++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++++    }
++++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++++    if (writable) await writable.write(buf); else parts.push(buf);
++++++    done += buf.byteLength;
++++++    onProgress && onProgress(done, size);
++++++  }
++++++  let blob;
++++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++++  else blob = new Blob(parts);
++++++  const a = document.createElement("a");
++++++  a.href = URL.createObjectURL(blob);
++++++  a.download = name || "download";
++++++  document.body.appendChild(a); a.click(); a.remove();
++++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++++}
+++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++++index 4c6cd90..26291f0 100644
+++++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++++ import { copyToClipboard } from "@/utils/clipboard.js";
+++++ import { useFsService } from "@/modules/fs";
+++++ import { createLogger } from "@/utils/logger.js";
++++++import { segmentedDownload } from "./segmentedDownload.js";
+++++ 
+++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++++ 
+++++@@ -48,8 +49,13 @@ export function useFileOperations() {
+++++       loading.value = true;
+++++       error.value = null;
+++++ 
+++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++++-      if (item.downloadUrl) {
++++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
++++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
++++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++++        });
++++++        document.title = "CloudPaste";
++++++      } else if (item.downloadUrl) {
+++++         const link = document.createElement("a");
+++++         link.href = item.downloadUrl;
+++++         link.download = item.name || "";
++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++new file mode 100644
++index 0000000..749ab3c
++--- /dev/null
+++++ b/frontend/src/composables/file-system/segmentedDownload.js
++@@ -0,0 +1,47 @@
+++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++// 32MB 段逐段 Range 拉取，段内断流按已收字节续拉；OPFS 落盘拼装后保存。
+++const SEG = 32 * 1024 * 1024;
+++export async function segmentedDownload(url, name, size, onProgress) {
+++  let writable = null, opfsFile = null;
+++  try {
+++    const root = await navigator.storage.getDirectory();
+++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++    writable = await fh.createWritable();
+++    opfsFile = fh;
+++  } catch { writable = null; }
+++  const parts = [];
+++  let done = 0;
+++  for (let start = 0; start < size; start += SEG) {
+++    const end = Math.min(size - 1, start + SEG - 1);
+++    const chunks = [];
+++    let got = 0, fails = 0;
+++    while (got < end - start + 1) {
+++      try {
+++        const r = await fetch(url, { headers: { Range: `bytes=${start + got}-${end}` }, credentials: "include" });
+++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++        const b = await r.arrayBuffer();
+++        if (!b.byteLength) throw new Error("空响应");
+++        const take = Math.min(b.byteLength, end - start + 1 - got);
+++        chunks.push(take === b.byteLength ? b : b.slice(0, take));
+++        got += take;
+++        fails = 0;
+++        onProgress && onProgress(done + got, size);
+++      } catch (e) {
+++        if (++fails > 20) throw e;
+++        await new Promise(r => setTimeout(r, Math.min(8000, 1000 * fails)));
+++      }
+++    }
+++    if (writable) { for (const c of chunks) await writable.write(c); }
+++    else parts.push(...chunks);
+++    done += got;
+++    onProgress && onProgress(done, size);
+++  }
+++  let blob;
+++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++  else blob = new Blob(parts);
+++  const a = document.createElement("a");
+++  a.href = URL.createObjectURL(blob);
+++  a.download = name || "download";
+++  document.body.appendChild(a); a.click(); a.remove();
+++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++}
++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++index 4c6cd90..2e7bc72 100644
++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++ b/frontend/src/composables/file-system/useFileOperations.js
++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++ import { copyToClipboard } from "@/utils/clipboard.js";
++ import { useFsService } from "@/modules/fs";
++ import { createLogger } from "@/utils/logger.js";
+++import { segmentedDownload } from "./segmentedDownload.js";
++ 
++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++ 
++@@ -48,8 +49,20 @@ export function useFileOperations() {
++       loading.value = true;
++       error.value = null;
++ 
++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++-      if (item.downloadUrl) {
+++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++      if (Number(item.size) > 80 * 1024 * 1024) {
+++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
+++        const bar = document.createElement("div");
+++        bar.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.92);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)";
+++        bar.textContent = "分段下载 0%（请勿关闭页面）";
+++        document.body.appendChild(bar);
+++        try {
+++          await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
+++            bar.textContent = `分段下载 ${Math.floor(d / t * 100)}%（请勿关闭页面）`;
+++          });
+++          bar.textContent = "下载完成";
+++        } finally { setTimeout(() => bar.remove(), 3000); }
+++      } else if (item.downloadUrl) {
++         const link = document.createElement("a");
++         link.href = item.downloadUrl;
++         link.download = item.name || "";
++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
++index 3680217..2304bd2 100644
++--- a/patches/telegram-staging.patch
+++++ b/patches/telegram-staging.patch
++@@ -344,3 +344,1183 @@ index 2091b60..7dadbe8 100644
++        },
++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
+++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++new file mode 100644
+++index 0000000..388cf99
+++--- /dev/null
++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++@@ -0,0 +1,39 @@
++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++const SEG = 64 * 1024 * 1024;
++++export async function segmentedDownload(url, name, size, onProgress) {
++++  let writable = null, opfsFile = null;
++++  try {
++++    const root = await navigator.storage.getDirectory();
++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++    writable = await fh.createWritable();
++++    opfsFile = fh;
++++  } catch { writable = null; }
++++  const parts = [];
++++  let done = 0;
++++  for (let start = 0; start < size; start += SEG) {
++++    const end = Math.min(size - 1, start + SEG - 1);
++++    let buf = null, lastErr = null;
++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++      try {
++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++        const b = await r.arrayBuffer();
++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++        buf = b;
++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++    }
++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++    if (writable) await writable.write(buf); else parts.push(buf);
++++    done += buf.byteLength;
++++    onProgress && onProgress(done, size);
++++  }
++++  let blob;
++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++  else blob = new Blob(parts);
++++  const a = document.createElement("a");
++++  a.href = URL.createObjectURL(blob);
++++  a.download = name || "download";
++++  document.body.appendChild(a); a.click(); a.remove();
++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++}
+++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++index 4c6cd90..26291f0 100644
+++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++ import { copyToClipboard } from "@/utils/clipboard.js";
+++ import { useFsService } from "@/modules/fs";
+++ import { createLogger } from "@/utils/logger.js";
++++import { segmentedDownload } from "./segmentedDownload.js";
+++ 
+++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++ 
+++@@ -48,8 +49,13 @@ export function useFileOperations() {
+++       loading.value = true;
+++       error.value = null;
+++ 
+++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++-      if (item.downloadUrl) {
++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++        });
++++        document.title = "CloudPaste";
++++      } else if (item.downloadUrl) {
+++         const link = document.createElement("a");
+++         link.href = item.downloadUrl;
+++         link.download = item.name || "";
+++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++new file mode 100644
+++index 0000000..388cf99
+++--- /dev/null
++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++@@ -0,0 +1,39 @@
++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++const SEG = 64 * 1024 * 1024;
++++export async function segmentedDownload(url, name, size, onProgress) {
++++  let writable = null, opfsFile = null;
++++  try {
++++    const root = await navigator.storage.getDirectory();
++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++    writable = await fh.createWritable();
++++    opfsFile = fh;
++++  } catch { writable = null; }
++++  const parts = [];
++++  let done = 0;
++++  for (let start = 0; start < size; start += SEG) {
++++    const end = Math.min(size - 1, start + SEG - 1);
++++    let buf = null, lastErr = null;
++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++      try {
++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++        const b = await r.arrayBuffer();
++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++        buf = b;
++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++    }
++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++    if (writable) await writable.write(buf); else parts.push(buf);
++++    done += buf.byteLength;
++++    onProgress && onProgress(done, size);
++++  }
++++  let blob;
++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++  else blob = new Blob(parts);
++++  const a = document.createElement("a");
++++  a.href = URL.createObjectURL(blob);
++++  a.download = name || "download";
++++  document.body.appendChild(a); a.click(); a.remove();
++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++}
+++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++index 4c6cd90..9156a0e 100644
+++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++ import { copyToClipboard } from "@/utils/clipboard.js";
+++ import { useFsService } from "@/modules/fs";
+++ import { createLogger } from "@/utils/logger.js";
++++import { segmentedDownload } from "./segmentedDownload.js";
+++ 
+++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++ 
+++@@ -48,8 +49,14 @@ export function useFileOperations() {
+++       loading.value = true;
+++       error.value = null;
+++ 
+++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++-      if (item.downloadUrl) {
++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++      if (Number(item.size) > 80 * 1024 * 1024) {
++++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
++++        await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++        });
++++        document.title = "CloudPaste";
++++      } else if (item.downloadUrl) {
+++         const link = document.createElement("a");
+++         link.href = item.downloadUrl;
+++         link.download = item.name || "";
+++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
+++index 3680217..50ecea1 100644
+++--- a/patches/telegram-staging.patch
++++++ b/patches/telegram-staging.patch
+++@@ -344,3 +344,76 @@ index 2091b60..7dadbe8 100644
+++        },
+++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
+++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++++new file mode 100644
++++index 0000000..388cf99
++++--- /dev/null
+++++++ b/frontend/src/composables/file-system/segmentedDownload.js
++++@@ -0,0 +1,39 @@
+++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++++const SEG = 64 * 1024 * 1024;
+++++export async function segmentedDownload(url, name, size, onProgress) {
+++++  let writable = null, opfsFile = null;
+++++  try {
+++++    const root = await navigator.storage.getDirectory();
+++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++++    writable = await fh.createWritable();
+++++    opfsFile = fh;
+++++  } catch { writable = null; }
+++++  const parts = [];
+++++  let done = 0;
+++++  for (let start = 0; start < size; start += SEG) {
+++++    const end = Math.min(size - 1, start + SEG - 1);
+++++    let buf = null, lastErr = null;
+++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++++      try {
+++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++++        const b = await r.arrayBuffer();
+++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++++        buf = b;
+++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++++    }
+++++    if (!buf) throw lastErr || new Error("分段下载失败");
+++++    if (writable) await writable.write(buf); else parts.push(buf);
+++++    done += buf.byteLength;
+++++    onProgress && onProgress(done, size);
+++++  }
+++++  let blob;
+++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++++  else blob = new Blob(parts);
+++++  const a = document.createElement("a");
+++++  a.href = URL.createObjectURL(blob);
+++++  a.download = name || "download";
+++++  document.body.appendChild(a); a.click(); a.remove();
+++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++++}
++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++++index 4c6cd90..26291f0 100644
++++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++++ b/frontend/src/composables/file-system/useFileOperations.js
++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++++ import { copyToClipboard } from "@/utils/clipboard.js";
++++ import { useFsService } from "@/modules/fs";
++++ import { createLogger } from "@/utils/logger.js";
+++++import { segmentedDownload } from "./segmentedDownload.js";
++++ 
++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++++ 
++++@@ -48,8 +49,13 @@ export function useFileOperations() {
++++       loading.value = true;
++++       error.value = null;
++++ 
++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++++-      if (item.downloadUrl) {
+++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
+++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
+++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++++        });
+++++        document.title = "CloudPaste";
+++++      } else if (item.downloadUrl) {
++++         const link = document.createElement("a");
++++         link.href = item.downloadUrl;
++++         link.download = item.name || "";
+++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++new file mode 100644
+++index 0000000..388cf99
+++--- /dev/null
++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++@@ -0,0 +1,39 @@
++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++const SEG = 64 * 1024 * 1024;
++++export async function segmentedDownload(url, name, size, onProgress) {
++++  let writable = null, opfsFile = null;
++++  try {
++++    const root = await navigator.storage.getDirectory();
++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++    writable = await fh.createWritable();
++++    opfsFile = fh;
++++  } catch { writable = null; }
++++  const parts = [];
++++  let done = 0;
++++  for (let start = 0; start < size; start += SEG) {
++++    const end = Math.min(size - 1, start + SEG - 1);
++++    let buf = null, lastErr = null;
++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++      try {
++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++        const b = await r.arrayBuffer();
++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++        buf = b;
++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++    }
++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++    if (writable) await writable.write(buf); else parts.push(buf);
++++    done += buf.byteLength;
++++    onProgress && onProgress(done, size);
++++  }
++++  let blob;
++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++  else blob = new Blob(parts);
++++  const a = document.createElement("a");
++++  a.href = URL.createObjectURL(blob);
++++  a.download = name || "download";
++++  document.body.appendChild(a); a.click(); a.remove();
++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++}
+++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++index 4c6cd90..2e7bc72 100644
+++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++ import { copyToClipboard } from "@/utils/clipboard.js";
+++ import { useFsService } from "@/modules/fs";
+++ import { createLogger } from "@/utils/logger.js";
++++import { segmentedDownload } from "./segmentedDownload.js";
+++ 
+++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++ 
+++@@ -48,8 +49,20 @@ export function useFileOperations() {
+++       loading.value = true;
+++       error.value = null;
+++ 
+++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++-      if (item.downloadUrl) {
++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++      if (Number(item.size) > 80 * 1024 * 1024) {
++++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
++++        const bar = document.createElement("div");
++++        bar.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.92);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)";
++++        bar.textContent = "分段下载 0%（请勿关闭页面）";
++++        document.body.appendChild(bar);
++++        try {
++++          await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
++++            bar.textContent = `分段下载 ${Math.floor(d / t * 100)}%（请勿关闭页面）`;
++++          });
++++          bar.textContent = "下载完成";
++++        } finally { setTimeout(() => bar.remove(), 3000); }
++++      } else if (item.downloadUrl) {
+++         const link = document.createElement("a");
+++         link.href = item.downloadUrl;
+++         link.download = item.name || "";
+++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
+++index 3680217..912152e 100644
+++--- a/patches/telegram-staging.patch
++++++ b/patches/telegram-staging.patch
+++@@ -344,3 +344,231 @@ index 2091b60..7dadbe8 100644
+++        },
+++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
+++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++++new file mode 100644
++++index 0000000..388cf99
++++--- /dev/null
+++++++ b/frontend/src/composables/file-system/segmentedDownload.js
++++@@ -0,0 +1,39 @@
+++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++++const SEG = 64 * 1024 * 1024;
+++++export async function segmentedDownload(url, name, size, onProgress) {
+++++  let writable = null, opfsFile = null;
+++++  try {
+++++    const root = await navigator.storage.getDirectory();
+++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++++    writable = await fh.createWritable();
+++++    opfsFile = fh;
+++++  } catch { writable = null; }
+++++  const parts = [];
+++++  let done = 0;
+++++  for (let start = 0; start < size; start += SEG) {
+++++    const end = Math.min(size - 1, start + SEG - 1);
+++++    let buf = null, lastErr = null;
+++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++++      try {
+++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++++        const b = await r.arrayBuffer();
+++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++++        buf = b;
+++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++++    }
+++++    if (!buf) throw lastErr || new Error("分段下载失败");
+++++    if (writable) await writable.write(buf); else parts.push(buf);
+++++    done += buf.byteLength;
+++++    onProgress && onProgress(done, size);
+++++  }
+++++  let blob;
+++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++++  else blob = new Blob(parts);
+++++  const a = document.createElement("a");
+++++  a.href = URL.createObjectURL(blob);
+++++  a.download = name || "download";
+++++  document.body.appendChild(a); a.click(); a.remove();
+++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++++}
++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++++index 4c6cd90..26291f0 100644
++++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++++ b/frontend/src/composables/file-system/useFileOperations.js
++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++++ import { copyToClipboard } from "@/utils/clipboard.js";
++++ import { useFsService } from "@/modules/fs";
++++ import { createLogger } from "@/utils/logger.js";
+++++import { segmentedDownload } from "./segmentedDownload.js";
++++ 
++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++++ 
++++@@ -48,8 +49,13 @@ export function useFileOperations() {
++++       loading.value = true;
++++       error.value = null;
++++ 
++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++++-      if (item.downloadUrl) {
+++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
+++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
+++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++++        });
+++++        document.title = "CloudPaste";
+++++      } else if (item.downloadUrl) {
++++         const link = document.createElement("a");
++++         link.href = item.downloadUrl;
++++         link.download = item.name || "";
++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++++new file mode 100644
++++index 0000000..388cf99
++++--- /dev/null
+++++++ b/frontend/src/composables/file-system/segmentedDownload.js
++++@@ -0,0 +1,39 @@
+++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++++const SEG = 64 * 1024 * 1024;
+++++export async function segmentedDownload(url, name, size, onProgress) {
+++++  let writable = null, opfsFile = null;
+++++  try {
+++++    const root = await navigator.storage.getDirectory();
+++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++++    writable = await fh.createWritable();
+++++    opfsFile = fh;
+++++  } catch { writable = null; }
+++++  const parts = [];
+++++  let done = 0;
+++++  for (let start = 0; start < size; start += SEG) {
+++++    const end = Math.min(size - 1, start + SEG - 1);
+++++    let buf = null, lastErr = null;
+++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++++      try {
+++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++++        const b = await r.arrayBuffer();
+++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++++        buf = b;
+++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++++    }
+++++    if (!buf) throw lastErr || new Error("分段下载失败");
+++++    if (writable) await writable.write(buf); else parts.push(buf);
+++++    done += buf.byteLength;
+++++    onProgress && onProgress(done, size);
+++++  }
+++++  let blob;
+++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++++  else blob = new Blob(parts);
+++++  const a = document.createElement("a");
+++++  a.href = URL.createObjectURL(blob);
+++++  a.download = name || "download";
+++++  document.body.appendChild(a); a.click(); a.remove();
+++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++++}
++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++++index 4c6cd90..9156a0e 100644
++++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++++ b/frontend/src/composables/file-system/useFileOperations.js
++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++++ import { copyToClipboard } from "@/utils/clipboard.js";
++++ import { useFsService } from "@/modules/fs";
++++ import { createLogger } from "@/utils/logger.js";
+++++import { segmentedDownload } from "./segmentedDownload.js";
++++ 
++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++++ 
++++@@ -48,8 +49,14 @@ export function useFileOperations() {
++++       loading.value = true;
++++       error.value = null;
++++ 
++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++++-      if (item.downloadUrl) {
+++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++++      if (Number(item.size) > 80 * 1024 * 1024) {
+++++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
+++++        await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
+++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++++        });
+++++        document.title = "CloudPaste";
+++++      } else if (item.downloadUrl) {
++++         const link = document.createElement("a");
++++         link.href = item.downloadUrl;
++++         link.download = item.name || "";
++++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
++++index 3680217..50ecea1 100644
++++--- a/patches/telegram-staging.patch
+++++++ b/patches/telegram-staging.patch
++++@@ -344,3 +344,76 @@ index 2091b60..7dadbe8 100644
++++        },
++++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
++++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
+++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++++new file mode 100644
+++++index 0000000..388cf99
+++++--- /dev/null
++++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++++@@ -0,0 +1,39 @@
++++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++++const SEG = 64 * 1024 * 1024;
++++++export async function segmentedDownload(url, name, size, onProgress) {
++++++  let writable = null, opfsFile = null;
++++++  try {
++++++    const root = await navigator.storage.getDirectory();
++++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++++    writable = await fh.createWritable();
++++++    opfsFile = fh;
++++++  } catch { writable = null; }
++++++  const parts = [];
++++++  let done = 0;
++++++  for (let start = 0; start < size; start += SEG) {
++++++    const end = Math.min(size - 1, start + SEG - 1);
++++++    let buf = null, lastErr = null;
++++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++++      try {
++++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++++        const b = await r.arrayBuffer();
++++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++++        buf = b;
++++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++++    }
++++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++++    if (writable) await writable.write(buf); else parts.push(buf);
++++++    done += buf.byteLength;
++++++    onProgress && onProgress(done, size);
++++++  }
++++++  let blob;
++++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++++  else blob = new Blob(parts);
++++++  const a = document.createElement("a");
++++++  a.href = URL.createObjectURL(blob);
++++++  a.download = name || "download";
++++++  document.body.appendChild(a); a.click(); a.remove();
++++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++++}
+++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++++index 4c6cd90..26291f0 100644
+++++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++++ import { copyToClipboard } from "@/utils/clipboard.js";
+++++ import { useFsService } from "@/modules/fs";
+++++ import { createLogger } from "@/utils/logger.js";
++++++import { segmentedDownload } from "./segmentedDownload.js";
+++++ 
+++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++++ 
+++++@@ -48,8 +49,13 @@ export function useFileOperations() {
+++++       loading.value = true;
+++++       error.value = null;
+++++ 
+++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++++-      if (item.downloadUrl) {
++++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
++++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
++++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++++        });
++++++        document.title = "CloudPaste";
++++++      } else if (item.downloadUrl) {
+++++         const link = document.createElement("a");
+++++         link.href = item.downloadUrl;
+++++         link.download = item.name || "";
+++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++new file mode 100644
+++index 0000000..703e8f1
+++--- /dev/null
++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++@@ -0,0 +1,43 @@
++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++const SEG = 32 * 1024 * 1024;
++++export async function segmentedDownload(url, name, size, onProgress) {
++++  let writable = null, opfsFile = null;
++++  try {
++++    const root = await navigator.storage.getDirectory();
++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++    writable = await fh.createWritable();
++++    opfsFile = fh;
++++  } catch { writable = null; }
++++  const parts = [];
++++  let done = 0;
++++  for (let start = 0; start < size; start += SEG) {
++++    const end = Math.min(size - 1, start + SEG - 1);
++++    let buf = null, lastErr = null;
++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++      try {
++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++        const b = await r.arrayBuffer();
++++        if (b.byteLength !== end - start + 1) {
++++          let hint = "";
++++          try { hint = new TextDecoder().decode(b.slice(0, 120)).replace(/\s+/g, " "); } catch {}
++++          throw new Error(`段大小不符 ${b.byteLength} 状态${r.status} 类型${r.headers.get("content-type")} ${hint}`);
++++        }
++++        buf = b;
++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++    }
++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++    if (writable) await writable.write(buf); else parts.push(buf);
++++    done += buf.byteLength;
++++    onProgress && onProgress(done, size);
++++  }
++++  let blob;
++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++  else blob = new Blob(parts);
++++  const a = document.createElement("a");
++++  a.href = URL.createObjectURL(blob);
++++  a.download = name || "download";
++++  document.body.appendChild(a); a.click(); a.remove();
++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++}
+++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++index 4c6cd90..2e7bc72 100644
+++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++ import { copyToClipboard } from "@/utils/clipboard.js";
+++ import { useFsService } from "@/modules/fs";
+++ import { createLogger } from "@/utils/logger.js";
++++import { segmentedDownload } from "./segmentedDownload.js";
+++ 
+++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++ 
+++@@ -48,8 +49,20 @@ export function useFileOperations() {
+++       loading.value = true;
+++       error.value = null;
+++ 
+++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++-      if (item.downloadUrl) {
++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++      if (Number(item.size) > 80 * 1024 * 1024) {
++++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
++++        const bar = document.createElement("div");
++++        bar.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.92);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)";
++++        bar.textContent = "分段下载 0%（请勿关闭页面）";
++++        document.body.appendChild(bar);
++++        try {
++++          await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
++++            bar.textContent = `分段下载 ${Math.floor(d / t * 100)}%（请勿关闭页面）`;
++++          });
++++          bar.textContent = "下载完成";
++++        } finally { setTimeout(() => bar.remove(), 3000); }
++++      } else if (item.downloadUrl) {
+++         const link = document.createElement("a");
+++         link.href = item.downloadUrl;
+++         link.download = item.name || "";
+++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
+++index 3680217..9fef29d 100644
+++--- a/patches/telegram-staging.patch
++++++ b/patches/telegram-staging.patch
+++@@ -344,3 +344,547 @@ index 2091b60..7dadbe8 100644
+++        },
+++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
+++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++++new file mode 100644
++++index 0000000..388cf99
++++--- /dev/null
+++++++ b/frontend/src/composables/file-system/segmentedDownload.js
++++@@ -0,0 +1,39 @@
+++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++++const SEG = 64 * 1024 * 1024;
+++++export async function segmentedDownload(url, name, size, onProgress) {
+++++  let writable = null, opfsFile = null;
+++++  try {
+++++    const root = await navigator.storage.getDirectory();
+++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++++    writable = await fh.createWritable();
+++++    opfsFile = fh;
+++++  } catch { writable = null; }
+++++  const parts = [];
+++++  let done = 0;
+++++  for (let start = 0; start < size; start += SEG) {
+++++    const end = Math.min(size - 1, start + SEG - 1);
+++++    let buf = null, lastErr = null;
+++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++++      try {
+++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++++        const b = await r.arrayBuffer();
+++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++++        buf = b;
+++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++++    }
+++++    if (!buf) throw lastErr || new Error("分段下载失败");
+++++    if (writable) await writable.write(buf); else parts.push(buf);
+++++    done += buf.byteLength;
+++++    onProgress && onProgress(done, size);
+++++  }
+++++  let blob;
+++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++++  else blob = new Blob(parts);
+++++  const a = document.createElement("a");
+++++  a.href = URL.createObjectURL(blob);
+++++  a.download = name || "download";
+++++  document.body.appendChild(a); a.click(); a.remove();
+++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++++}
++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++++index 4c6cd90..26291f0 100644
++++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++++ b/frontend/src/composables/file-system/useFileOperations.js
++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++++ import { copyToClipboard } from "@/utils/clipboard.js";
++++ import { useFsService } from "@/modules/fs";
++++ import { createLogger } from "@/utils/logger.js";
+++++import { segmentedDownload } from "./segmentedDownload.js";
++++ 
++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++++ 
++++@@ -48,8 +49,13 @@ export function useFileOperations() {
++++       loading.value = true;
++++       error.value = null;
++++ 
++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++++-      if (item.downloadUrl) {
+++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
+++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
+++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++++        });
+++++        document.title = "CloudPaste";
+++++      } else if (item.downloadUrl) {
++++         const link = document.createElement("a");
++++         link.href = item.downloadUrl;
++++         link.download = item.name || "";
++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++++new file mode 100644
++++index 0000000..388cf99
++++--- /dev/null
+++++++ b/frontend/src/composables/file-system/segmentedDownload.js
++++@@ -0,0 +1,39 @@
+++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++++const SEG = 64 * 1024 * 1024;
+++++export async function segmentedDownload(url, name, size, onProgress) {
+++++  let writable = null, opfsFile = null;
+++++  try {
+++++    const root = await navigator.storage.getDirectory();
+++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++++    writable = await fh.createWritable();
+++++    opfsFile = fh;
+++++  } catch { writable = null; }
+++++  const parts = [];
+++++  let done = 0;
+++++  for (let start = 0; start < size; start += SEG) {
+++++    const end = Math.min(size - 1, start + SEG - 1);
+++++    let buf = null, lastErr = null;
+++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++++      try {
+++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++++        const b = await r.arrayBuffer();
+++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++++        buf = b;
+++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++++    }
+++++    if (!buf) throw lastErr || new Error("分段下载失败");
+++++    if (writable) await writable.write(buf); else parts.push(buf);
+++++    done += buf.byteLength;
+++++    onProgress && onProgress(done, size);
+++++  }
+++++  let blob;
+++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++++  else blob = new Blob(parts);
+++++  const a = document.createElement("a");
+++++  a.href = URL.createObjectURL(blob);
+++++  a.download = name || "download";
+++++  document.body.appendChild(a); a.click(); a.remove();
+++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++++}
++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++++index 4c6cd90..9156a0e 100644
++++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++++ b/frontend/src/composables/file-system/useFileOperations.js
++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++++ import { copyToClipboard } from "@/utils/clipboard.js";
++++ import { useFsService } from "@/modules/fs";
++++ import { createLogger } from "@/utils/logger.js";
+++++import { segmentedDownload } from "./segmentedDownload.js";
++++ 
++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++++ 
++++@@ -48,8 +49,14 @@ export function useFileOperations() {
++++       loading.value = true;
++++       error.value = null;
++++ 
++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++++-      if (item.downloadUrl) {
+++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++++      if (Number(item.size) > 80 * 1024 * 1024) {
+++++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
+++++        await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
+++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++++        });
+++++        document.title = "CloudPaste";
+++++      } else if (item.downloadUrl) {
++++         const link = document.createElement("a");
++++         link.href = item.downloadUrl;
++++         link.download = item.name || "";
++++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
++++index 3680217..50ecea1 100644
++++--- a/patches/telegram-staging.patch
+++++++ b/patches/telegram-staging.patch
++++@@ -344,3 +344,76 @@ index 2091b60..7dadbe8 100644
++++        },
++++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
++++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
+++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++++new file mode 100644
+++++index 0000000..388cf99
+++++--- /dev/null
++++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++++@@ -0,0 +1,39 @@
++++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++++const SEG = 64 * 1024 * 1024;
++++++export async function segmentedDownload(url, name, size, onProgress) {
++++++  let writable = null, opfsFile = null;
++++++  try {
++++++    const root = await navigator.storage.getDirectory();
++++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++++    writable = await fh.createWritable();
++++++    opfsFile = fh;
++++++  } catch { writable = null; }
++++++  const parts = [];
++++++  let done = 0;
++++++  for (let start = 0; start < size; start += SEG) {
++++++    const end = Math.min(size - 1, start + SEG - 1);
++++++    let buf = null, lastErr = null;
++++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++++      try {
++++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++++        const b = await r.arrayBuffer();
++++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++++        buf = b;
++++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++++    }
++++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++++    if (writable) await writable.write(buf); else parts.push(buf);
++++++    done += buf.byteLength;
++++++    onProgress && onProgress(done, size);
++++++  }
++++++  let blob;
++++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++++  else blob = new Blob(parts);
++++++  const a = document.createElement("a");
++++++  a.href = URL.createObjectURL(blob);
++++++  a.download = name || "download";
++++++  document.body.appendChild(a); a.click(); a.remove();
++++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++++}
+++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++++index 4c6cd90..26291f0 100644
+++++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++++ import { copyToClipboard } from "@/utils/clipboard.js";
+++++ import { useFsService } from "@/modules/fs";
+++++ import { createLogger } from "@/utils/logger.js";
++++++import { segmentedDownload } from "./segmentedDownload.js";
+++++ 
+++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++++ 
+++++@@ -48,8 +49,13 @@ export function useFileOperations() {
+++++       loading.value = true;
+++++       error.value = null;
+++++ 
+++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++++-      if (item.downloadUrl) {
++++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
++++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
++++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++++        });
++++++        document.title = "CloudPaste";
++++++      } else if (item.downloadUrl) {
+++++         const link = document.createElement("a");
+++++         link.href = item.downloadUrl;
+++++         link.download = item.name || "";
++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++++new file mode 100644
++++index 0000000..388cf99
++++--- /dev/null
+++++++ b/frontend/src/composables/file-system/segmentedDownload.js
++++@@ -0,0 +1,39 @@
+++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++++const SEG = 64 * 1024 * 1024;
+++++export async function segmentedDownload(url, name, size, onProgress) {
+++++  let writable = null, opfsFile = null;
+++++  try {
+++++    const root = await navigator.storage.getDirectory();
+++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++++    writable = await fh.createWritable();
+++++    opfsFile = fh;
+++++  } catch { writable = null; }
+++++  const parts = [];
+++++  let done = 0;
+++++  for (let start = 0; start < size; start += SEG) {
+++++    const end = Math.min(size - 1, start + SEG - 1);
+++++    let buf = null, lastErr = null;
+++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++++      try {
+++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++++        const b = await r.arrayBuffer();
+++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++++        buf = b;
+++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++++    }
+++++    if (!buf) throw lastErr || new Error("分段下载失败");
+++++    if (writable) await writable.write(buf); else parts.push(buf);
+++++    done += buf.byteLength;
+++++    onProgress && onProgress(done, size);
+++++  }
+++++  let blob;
+++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++++  else blob = new Blob(parts);
+++++  const a = document.createElement("a");
+++++  a.href = URL.createObjectURL(blob);
+++++  a.download = name || "download";
+++++  document.body.appendChild(a); a.click(); a.remove();
+++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++++}
++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++++index 4c6cd90..2e7bc72 100644
++++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++++ b/frontend/src/composables/file-system/useFileOperations.js
++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++++ import { copyToClipboard } from "@/utils/clipboard.js";
++++ import { useFsService } from "@/modules/fs";
++++ import { createLogger } from "@/utils/logger.js";
+++++import { segmentedDownload } from "./segmentedDownload.js";
++++ 
++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++++ 
++++@@ -48,8 +49,20 @@ export function useFileOperations() {
++++       loading.value = true;
++++       error.value = null;
++++ 
++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++++-      if (item.downloadUrl) {
+++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++++      if (Number(item.size) > 80 * 1024 * 1024) {
+++++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
+++++        const bar = document.createElement("div");
+++++        bar.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.92);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)";
+++++        bar.textContent = "分段下载 0%（请勿关闭页面）";
+++++        document.body.appendChild(bar);
+++++        try {
+++++          await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
+++++            bar.textContent = `分段下载 ${Math.floor(d / t * 100)}%（请勿关闭页面）`;
+++++          });
+++++          bar.textContent = "下载完成";
+++++        } finally { setTimeout(() => bar.remove(), 3000); }
+++++      } else if (item.downloadUrl) {
++++         const link = document.createElement("a");
++++         link.href = item.downloadUrl;
++++         link.download = item.name || "";
++++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
++++index 3680217..912152e 100644
++++--- a/patches/telegram-staging.patch
+++++++ b/patches/telegram-staging.patch
++++@@ -344,3 +344,231 @@ index 2091b60..7dadbe8 100644
++++        },
++++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
++++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
+++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++++new file mode 100644
+++++index 0000000..388cf99
+++++--- /dev/null
++++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++++@@ -0,0 +1,39 @@
++++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++++const SEG = 64 * 1024 * 1024;
++++++export async function segmentedDownload(url, name, size, onProgress) {
++++++  let writable = null, opfsFile = null;
++++++  try {
++++++    const root = await navigator.storage.getDirectory();
++++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++++    writable = await fh.createWritable();
++++++    opfsFile = fh;
++++++  } catch { writable = null; }
++++++  const parts = [];
++++++  let done = 0;
++++++  for (let start = 0; start < size; start += SEG) {
++++++    const end = Math.min(size - 1, start + SEG - 1);
++++++    let buf = null, lastErr = null;
++++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++++      try {
++++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++++        const b = await r.arrayBuffer();
++++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++++        buf = b;
++++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++++    }
++++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++++    if (writable) await writable.write(buf); else parts.push(buf);
++++++    done += buf.byteLength;
++++++    onProgress && onProgress(done, size);
++++++  }
++++++  let blob;
++++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++++  else blob = new Blob(parts);
++++++  const a = document.createElement("a");
++++++  a.href = URL.createObjectURL(blob);
++++++  a.download = name || "download";
++++++  document.body.appendChild(a); a.click(); a.remove();
++++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++++}
+++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++++index 4c6cd90..26291f0 100644
+++++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++++ import { copyToClipboard } from "@/utils/clipboard.js";
+++++ import { useFsService } from "@/modules/fs";
+++++ import { createLogger } from "@/utils/logger.js";
++++++import { segmentedDownload } from "./segmentedDownload.js";
+++++ 
+++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++++ 
+++++@@ -48,8 +49,13 @@ export function useFileOperations() {
+++++       loading.value = true;
+++++       error.value = null;
+++++ 
+++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++++-      if (item.downloadUrl) {
++++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
++++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
++++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++++        });
++++++        document.title = "CloudPaste";
++++++      } else if (item.downloadUrl) {
+++++         const link = document.createElement("a");
+++++         link.href = item.downloadUrl;
+++++         link.download = item.name || "";
+++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
+++++new file mode 100644
+++++index 0000000..388cf99
+++++--- /dev/null
++++++++ b/frontend/src/composables/file-system/segmentedDownload.js
+++++@@ -0,0 +1,39 @@
++++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
++++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
++++++const SEG = 64 * 1024 * 1024;
++++++export async function segmentedDownload(url, name, size, onProgress) {
++++++  let writable = null, opfsFile = null;
++++++  try {
++++++    const root = await navigator.storage.getDirectory();
++++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
++++++    writable = await fh.createWritable();
++++++    opfsFile = fh;
++++++  } catch { writable = null; }
++++++  const parts = [];
++++++  let done = 0;
++++++  for (let start = 0; start < size; start += SEG) {
++++++    const end = Math.min(size - 1, start + SEG - 1);
++++++    let buf = null, lastErr = null;
++++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
++++++      try {
++++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
++++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
++++++        const b = await r.arrayBuffer();
++++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
++++++        buf = b;
++++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
++++++    }
++++++    if (!buf) throw lastErr || new Error("分段下载失败");
++++++    if (writable) await writable.write(buf); else parts.push(buf);
++++++    done += buf.byteLength;
++++++    onProgress && onProgress(done, size);
++++++  }
++++++  let blob;
++++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
++++++  else blob = new Blob(parts);
++++++  const a = document.createElement("a");
++++++  a.href = URL.createObjectURL(blob);
++++++  a.download = name || "download";
++++++  document.body.appendChild(a); a.click(); a.remove();
++++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
++++++}
+++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
+++++index 4c6cd90..9156a0e 100644
+++++--- a/frontend/src/composables/file-system/useFileOperations.js
++++++++ b/frontend/src/composables/file-system/useFileOperations.js
+++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
+++++ import { copyToClipboard } from "@/utils/clipboard.js";
+++++ import { useFsService } from "@/modules/fs";
+++++ import { createLogger } from "@/utils/logger.js";
++++++import { segmentedDownload } from "./segmentedDownload.js";
+++++ 
+++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
+++++ 
+++++@@ -48,8 +49,14 @@ export function useFileOperations() {
+++++       loading.value = true;
+++++       error.value = null;
+++++ 
+++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
+++++-      if (item.downloadUrl) {
++++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
++++++      if (Number(item.size) > 80 * 1024 * 1024) {
++++++        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
++++++        await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
++++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
++++++        });
++++++        document.title = "CloudPaste";
++++++      } else if (item.downloadUrl) {
+++++         const link = document.createElement("a");
+++++         link.href = item.downloadUrl;
+++++         link.download = item.name || "";
+++++diff --git a/patches/telegram-staging.patch b/patches/telegram-staging.patch
+++++index 3680217..50ecea1 100644
+++++--- a/patches/telegram-staging.patch
++++++++ b/patches/telegram-staging.patch
+++++@@ -344,3 +344,76 @@ index 2091b60..7dadbe8 100644
+++++        },
+++++        // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
+++++        // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
++++++diff --git a/frontend/src/composables/file-system/segmentedDownload.js b/frontend/src/composables/file-system/segmentedDownload.js
++++++new file mode 100644
++++++index 0000000..388cf99
++++++--- /dev/null
+++++++++ b/frontend/src/composables/file-system/segmentedDownload.js
++++++@@ -0,0 +1,39 @@
+++++++// 大文件分段下载：Workers 免费档 CPU 10ms/请求，单请求流式下载约 200MB 被掐。
+++++++// 切成 64MB 段逐段 Range 拉取，OPFS 落盘拼装后保存；无 OPFS 时内存 Blob 兜底。
+++++++const SEG = 64 * 1024 * 1024;
+++++++export async function segmentedDownload(url, name, size, onProgress) {
+++++++  let writable = null, opfsFile = null;
+++++++  try {
+++++++    const root = await navigator.storage.getDirectory();
+++++++    const fh = await root.getFileHandle("cp-dl-" + Date.now(), { create: true });
+++++++    writable = await fh.createWritable();
+++++++    opfsFile = fh;
+++++++  } catch { writable = null; }
+++++++  const parts = [];
+++++++  let done = 0;
+++++++  for (let start = 0; start < size; start += SEG) {
+++++++    const end = Math.min(size - 1, start + SEG - 1);
+++++++    let buf = null, lastErr = null;
+++++++    for (let attempt = 0; attempt < 5 && !buf; attempt++) {
+++++++      try {
+++++++        const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, credentials: "include" });
+++++++        if (r.status !== 206 && r.status !== 200) throw new Error("HTTP " + r.status);
+++++++        const b = await r.arrayBuffer();
+++++++        if (b.byteLength !== end - start + 1) throw new Error(`段大小不符 ${b.byteLength}`);
+++++++        buf = b;
+++++++      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1000 * (attempt + 1))); }
+++++++    }
+++++++    if (!buf) throw lastErr || new Error("分段下载失败");
+++++++    if (writable) await writable.write(buf); else parts.push(buf);
+++++++    done += buf.byteLength;
+++++++    onProgress && onProgress(done, size);
+++++++  }
+++++++  let blob;
+++++++  if (writable) { await writable.close(); blob = await opfsFile.getFile(); }
+++++++  else blob = new Blob(parts);
+++++++  const a = document.createElement("a");
+++++++  a.href = URL.createObjectURL(blob);
+++++++  a.download = name || "download";
+++++++  document.body.appendChild(a); a.click(); a.remove();
+++++++  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+++++++}
++++++diff --git a/frontend/src/composables/file-system/useFileOperations.js b/frontend/src/composables/file-system/useFileOperations.js
++++++index 4c6cd90..26291f0 100644
++++++--- a/frontend/src/composables/file-system/useFileOperations.js
+++++++++ b/frontend/src/composables/file-system/useFileOperations.js
++++++@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
++++++ import { copyToClipboard } from "@/utils/clipboard.js";
++++++ import { useFsService } from "@/modules/fs";
++++++ import { createLogger } from "@/utils/logger.js";
+++++++import { segmentedDownload } from "./segmentedDownload.js";
++++++ 
++++++ /** @typedef {import("@/types/fs").FsDirectoryItem} FsDirectoryItem */
++++++ 
++++++@@ -48,8 +49,13 @@ export function useFileOperations() {
++++++       loading.value = true;
++++++       error.value = null;
++++++ 
++++++-      // 优先使用控制面 /api/fs/get 生成的 downloadUrl
++++++-      if (item.downloadUrl) {
+++++++      // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
+++++++      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
+++++++        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
+++++++          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
+++++++        });
+++++++        document.title = "CloudPaste";
+++++++      } else if (item.downloadUrl) {
++++++         const link = document.createElement("a");
++++++         link.href = item.downloadUrl;
++++++         link.download = item.name || "";
