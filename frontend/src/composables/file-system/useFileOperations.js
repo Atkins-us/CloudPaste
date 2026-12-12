@@ -50,8 +50,9 @@ export function useFileOperations() {
       error.value = null;
 
       // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
-      if (item.downloadUrl && Number(item.size) > 80 * 1024 * 1024) {
-        await segmentedDownload(item.downloadUrl, item.name, Number(item.size), (d, t) => {
+      if (Number(item.size) > 80 * 1024 * 1024) {
+        const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
+        await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
           document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
         });
         document.title = "CloudPaste";
