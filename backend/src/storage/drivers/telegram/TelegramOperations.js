@@ -85,6 +85,8 @@ export function normalizePartList(manifest) {
       fileId: p?.file_id ?? p?.fileId ?? null,
       messageId: p?.message_id ?? p?.messageId ?? null,
       chatId: p?.chat_id ?? p?.chatId ?? null,
+      filePath: p?.file_path ?? p?.filePath ?? null,
+      filePathAt: Number(p?.file_path_at ?? p?.filePathAt ?? 0) || 0,
     }))
     .filter((p) => Number.isFinite(p.partNo) && p.partNo > 0 && p.fileId);
 }

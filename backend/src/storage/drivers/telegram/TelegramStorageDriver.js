@@ -415,7 +415,7 @@ export class TelegramStorageDriver extends BaseDriver {
                   const partSize = Number(part.size) || 0;
                   for (let attempt = 1; ; attempt++) {
                     try {
-                      const downloadUrl = await driver._getFileDownloadUrl(part.fileId, { signal: aborter.signal });
+                      const downloadUrl = await driver._getFileDownloadUrl(part.fileId, { signal: aborter.signal, part });
                       const headers = new Headers();
                       if (received > 0) headers.set("Range", `bytes=${received}-`);
                       const resp = await driver._fetchTelegramDownloadResponse(
@@ -434,7 +434,10 @@ export class TelegramStorageDriver extends BaseDriver {
                           if (value.length <= skip) { skip -= value.length; continue; }
                           const v = value.subarray(skip); skip = 0;
                           received += v.length; controller.enqueue(v);
-                        } else { received += value.length; controller.enqueue(value); }
+                        } else { received += value.length;
+                          while (controller.desiredSize !== null && controller.desiredSize <= 0 && !aborter.signal.aborted)
+                            await new Promise(r => setTimeout(r, 20));
+                          controller.enqueue(value); }
                       }
                       if (!partSize || received >= partSize) break;
                       throw new Error(`part ${part.partNo} short read ${received}/${partSize}`);
@@ -485,7 +488,7 @@ export class TelegramStorageDriver extends BaseDriver {
                   const localStart = Math.max(0, startByte - part.startOffset);
                   const localEnd = Math.min(part.size - 1, endByte - part.startOffset);
 
-                  const downloadUrl = await driver._getFileDownloadUrl(part.fileId, { signal: aborter.signal });
+                  const downloadUrl = await driver._getFileDownloadUrl(part.fileId, { signal: aborter.signal, part });
                   const headers = new Headers();
                   // 先尝试 Range（如果 Telegram 文件服务支持，会返回 206，省流量）
                   if (localStart > 0 || localEnd < part.size - 1) {
@@ -817,6 +820,15 @@ export class TelegramStorageDriver extends BaseDriver {
   }
 
   async _getFileDownloadUrl(fileId, options = {}) {
+    // manifest 带新鲜 file_path 时直用，省一次 getFile 子请求（免费档 50 子请求/调用）
+    const part = options?.part || null;
+    if (part?.filePath && Date.now() - (part.filePathAt || 0) < 50 * 60 * 1000) {
+      let u = this._buildBotFileUrl(part.filePath);
+      if (this.botApiMode === "self_hosted" && fileId) {
+        try { const x = new URL(u); x.searchParams.set("file_id", String(fileId)); u = x.toString(); } catch {}
+      }
+      return u;
+    }
     const info = await this._getFileInfo(fileId, options);
     const filePath = info?.filePath || null;
     if (!filePath) {
