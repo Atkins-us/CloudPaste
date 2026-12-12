@@ -52,10 +52,16 @@ export function useFileOperations() {
       // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
       if (Number(item.size) > 80 * 1024 * 1024) {
         const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
-        await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
-          document.title = `下载 ${Math.floor(d / t * 100)}% - CloudPaste`;
-        });
-        document.title = "CloudPaste";
+        const bar = document.createElement("div");
+        bar.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.92);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)";
+        bar.textContent = "分段下载 0%（请勿关闭页面）";
+        document.body.appendChild(bar);
+        try {
+          await segmentedDownload(segUrl, item.name, Number(item.size), (d, t) => {
+            bar.textContent = `分段下载 ${Math.floor(d / t * 100)}%（请勿关闭页面）`;
+          });
+          bar.textContent = "下载完成";
+        } finally { setTimeout(() => bar.remove(), 3000); }
       } else if (item.downloadUrl) {
         const link = document.createElement("a");
         link.href = item.downloadUrl;
