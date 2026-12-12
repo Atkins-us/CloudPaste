@@ -404,66 +404,53 @@ export class TelegramStorageDriver extends BaseDriver {
       lastModified,
       async getStream() {
         const aborter = new AbortController();
-        const stream = new ReadableStream({
-          start(controller) {
-            (async () => {
-              try {
-                for (const part of orderedParts) {
-                  if (aborter.signal.aborted) break;
-                  // 分片级断点续传：中途断流时按已收字节 Range 续拉，最多 8 次
-                  let received = 0;
-                  const partSize = Number(part.size) || 0;
-                  for (let attempt = 1; ; attempt++) {
-                    try {
-                      const downloadUrl = await driver._getFileDownloadUrl(part.fileId, { signal: aborter.signal, part });
-                      const headers = new Headers();
-                      if (received > 0) headers.set("Range", `bytes=${received}-`);
-                      const resp = await driver._fetchTelegramDownloadResponse(
-                        downloadUrl,
-                        { method: "GET", headers },
-                        { signal: aborter.signal, partNo: part.partNo },
-                      );
-                      if (!resp.ok || !resp.body) throw new Error(`part ${part.partNo} http ${resp.status}`);
-                      let skip = received > 0 && resp.status !== 206 ? received : 0;
-                      const reader = resp.body.getReader();
-                      while (true) {
-                        const { value, done } = await reader.read();
-                        if (done) break;
-                        if (!value) continue;
-                        if (skip > 0) {
-                          if (value.length <= skip) { skip -= value.length; continue; }
-                          const v = value.subarray(skip); skip = 0;
-                          received += v.length; controller.enqueue(v);
-                        } else { received += value.length;
-                          while (controller.desiredSize !== null && controller.desiredSize <= 0 && !aborter.signal.aborted)
-                            await new Promise(r => setTimeout(r, 20));
-                          controller.enqueue(value); }
-                      }
-                      if (!partSize || received >= partSize) break;
-                      throw new Error(`part ${part.partNo} short read ${received}/${partSize}`);
-                    } catch (e) {
-                      if (aborter.signal.aborted || attempt >= 8) throw e;
-                      await new Promise(r => setTimeout(r, Math.min(5000, 500 * attempt)));
-                    }
-                  }
-                }
-                controller.close();
-              } catch (e) {
-                controller.error(e);
-              }
-            })();
-          },
-          cancel() {
-            aborter.abort();
-          },
-        });
-
-        return {
-          stream,
-          async close() {
-            aborter.abort();
-          },
+        let partIdx = 0, reader = null, received = 0, attempt = 0, skip = 0;
+        const openPart = async () => {
+          const part = orderedParts[partIdx];
+          const downloadUrl = await driver._getFileDownloadUrl(part.fileId, { signal: aborter.signal, part });
+          const headers = new Headers();
+          if (received > 0) headers.set("Range", `bytes=${received}-`);
+          const resp = await driver._fetchTelegramDownloadResponse(downloadUrl, { method: "GET", headers }, { signal: aborter.signal, partNo: part.partNo });
+          if (!resp.ok || !resp.body) throw new Error(`part ${part.partNo} http ${resp.status}`);
+          skip = received > 0 && resp.status !== 206 ? received : 0;
+          reader = resp.body.getReader();
         };
+        const stream = new ReadableStream({
+          async pull(controller) {
+            try {
+              while (partIdx < orderedParts.length) {
+                if (!reader) { attempt++; await openPart(); }
+                const { value, done } = await reader.read();
+                if (done) {
+                  reader = null;
+                  const partSize = Number(orderedParts[partIdx].size) || 0;
+                  if (!partSize || received >= partSize) { partIdx++; received = 0; attempt = 0; continue; }
+                  if (attempt >= 8) throw new Error(`part short read ${received}/${partSize}`);
+                  continue; // reopen same part with Range resume
+                }
+                if (!value) continue;
+                let v = value;
+                if (skip > 0) {
+                  if (v.length <= skip) { skip -= v.length; continue; }
+                  v = v.subarray(skip); skip = 0;
+                }
+                received += v.length;
+                controller.enqueue(v);
+                return;
+              }
+              controller.close();
+            } catch (e) {
+              if (!aborter.signal.aborted && attempt < 8 && partIdx < orderedParts.length) {
+                reader = null;
+                await new Promise(r => setTimeout(r, Math.min(5000, 500 * Math.max(1, attempt))));
+                return this.pull(controller);
+              }
+              controller.error(e);
+            }
+          },
+          cancel() { aborter.abort(); },
+        }, { highWaterMark: 1 });
+        return { stream, async close() { aborter.abort(); } };
       },
       // 原生 Range（按分片定位 + 分片内软件切片），避免“Range 从头读到尾”导致视频拖动巨卡
       // 只在能够计算每片大小/偏移时开启，否则让 StorageStreaming 回退 ByteSlice
