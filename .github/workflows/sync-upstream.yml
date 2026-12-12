@@ -1,10 +1,11 @@
-name: Sync upstream
+name: Sync Upstream
 on:
   schedule:
     - cron: "0 3 * * *"
   workflow_dispatch:
 permissions:
   contents: write
+  issues: write
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -12,11 +13,36 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Merge upstream
+      - name: Merge upstream, re-apply local patch on conflict
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git remote add upstream https://github.com/ling-drag0n/CloudPaste.git
-          git fetch upstream
-          git merge upstream/main --no-edit
+          git fetch upstream main
+          if git merge upstream/main --no-edit; then
+            echo "merged cleanly"
+          else
+            git checkout --theirs frontend/src/modules/fs/components/shared/modals/UppyUploadModal.vue || true
+            git add frontend/src/modules/fs/components/shared/modals/UppyUploadModal.vue
+            git diff --name-only --diff-filter=U | while read f; do git checkout --theirs "$f" && git add "$f"; done
+            if git apply --3way patches/telegram-staging.patch; then
+              git add -A
+              echo "patch re-applied"
+            else
+              echo "PATCH_FAILED=1" >> "$GITHUB_ENV"
+              git merge --abort || true
+              exit 0
+            fi
+            git commit --no-edit || true
+          fi
           git push origin main
+      - name: Notify on patch failure
+        if: env.PATCH_FAILED == '1'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner, repo: context.repo.repo,
+              title: "上游同步冲突：Telegram 中转补丁重打失败",
+              body: "每日同步上游时 patches/telegram-staging.patch 无法自动重打，同步已中止，现有部署不受影响。需要手动适配补丁后重新同步。"
+            });
