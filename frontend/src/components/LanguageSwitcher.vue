@@ -20,8 +20,8 @@
     <!-- 语言选择下拉菜单 -->
     <div
       v-show="showLanguageMenu"
-      class="absolute right-0 mt-2 py-1 w-40 rounded-md shadow-lg z-10"
-      :class="darkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-200'"
+      class="absolute right-0 top-full mt-3 py-1.5 w-44 rounded-2xl shadow-2xl z-[100] overflow-hidden backdrop-blur-xl"
+      :class="darkMode ? 'bg-gray-900/95 border border-white/10' : 'bg-white/95 border border-gray-200/80'"
     >
       <a
         href="#"

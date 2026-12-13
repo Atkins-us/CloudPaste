@@ -216,7 +216,7 @@ const isDev = import.meta.env.DEV;
 .s-orb-b{width:560px;height:560px;right:-180px;top:-260px;background:#e879f9;opacity:.11}
 .dark .s-orb-a{opacity:.26}.dark .s-orb-b{opacity:.16}
 .shell-header{position:relative;z-index:40;padding:12px 16px 0;background:transparent !important;border:0 !important;backdrop-filter:none !important}
-.header-inner{position:relative;border-color:rgba(15,23,42,.045);max-width:80rem;margin:0 auto;height:62px;display:flex;align-items:center;gap:18px;padding:0 12px 0 16px;border-radius:20px;background:rgba(255,255,255,.72);border:1px solid rgba(15,23,42,.045);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 12px 36px rgba(15,23,42,.07)}
+.header-inner{position:relative;z-index:2;overflow:visible;border-color:rgba(15,23,42,.045);max-width:80rem;margin:0 auto;height:62px;display:flex;align-items:center;gap:18px;padding:0 12px 0 16px;border-radius:20px;background:rgba(255,255,255,.72);border:1px solid rgba(15,23,42,.045);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 12px 36px rgba(15,23,42,.07)}
 .dark .header-inner{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);box-shadow:0 1px 3px rgba(0,0,0,.4),0 18px 44px rgba(0,0,0,.45)}
 .brand-lockup{display:flex;align-items:center;gap:11px;color:inherit;text-decoration:none;flex-shrink:0}
 .brand-mark{width:37px;height:37px;border-radius:12px;background:linear-gradient(135deg,#6366f1,#a855f7 55%,#e879f9);display:grid;place-items:center;box-shadow:0 9px 24px rgba(99,102,241,.42);transition:transform .25s cubic-bezier(.22,1,.36,1)}
@@ -249,9 +249,9 @@ const isDev = import.meta.env.DEV;
   .menu-btn{display:grid}
   .shell-header{padding:10px 10px 0}
   .header-inner{height:58px;border-radius:17px}
-  .mobile-panel{display:grid;gap:3px;max-width:80rem;margin:8px auto 0;padding:0 8px;border-radius:18px;background:rgba(255,255,255,.82);border:1px solid rgba(15,23,42,.07);backdrop-filter:blur(20px);max-height:0;overflow:hidden;opacity:0;transition:all .32s cubic-bezier(.22,1,.36,1)}
-  .dark .mobile-panel{background:rgba(22,23,31,.88);border-color:rgba(255,255,255,.1)}
-  .mobile-panel.open{max-height:320px;opacity:1;padding:8px}
+  .mobile-panel{display:grid;gap:3px;max-width:80rem;margin:8px auto 0;padding:0 8px;border-radius:18px;background:rgba(255,255,255,.96);border:1px solid transparent;backdrop-filter:blur(24px) saturate(1.5);box-shadow:0 20px 48px rgba(15,23,42,.12);max-height:0;overflow:hidden;opacity:0;visibility:hidden;transform:translateY(-6px);pointer-events:none;transition:all .32s cubic-bezier(.22,1,.36,1)}
+  .dark .mobile-panel{background:rgba(22,23,31,.96);border-color:rgba(255,255,255,.1)}
+  .mobile-panel.open{max-height:320px;opacity:1;visibility:visible;transform:none;pointer-events:auto;padding:8px;border-color:rgba(15,23,42,.07)}
   .mobile-panel a{padding:13px 15px;border-radius:13px;color:inherit;text-decoration:none;font-size:15px;font-weight:560;opacity:.7}
   .mobile-panel a.active{opacity:1;background:rgba(129,140,248,.14)}
 }
@@ -260,6 +260,6 @@ const isDev = import.meta.env.DEV;
 .shell-main{animation:shellFade .45s cubic-bezier(.22,1,.36,1) both}
 @keyframes shellFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .header-inner{transition:box-shadow .35s cubic-bezier(.22,1,.36,1),background .35s}
-.mobile-panel{transition:max-height .38s cubic-bezier(.22,1,.36,1),opacity .3s ease,padding .38s cubic-bezier(.22,1,.36,1)}
+.mobile-panel{transition:max-height .42s cubic-bezier(.22,1,.36,1),opacity .32s ease,padding .42s cubic-bezier(.22,1,.36,1),transform .42s cubic-bezier(.22,1,.36,1),visibility .42s}
 @media(prefers-reduced-motion:reduce){.shell *{transition-duration:.01ms !important;animation-duration:.01ms !important}}
 </style>
