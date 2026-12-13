@@ -5,7 +5,7 @@
       v-if="viewMode === 'list'"
       class="grid items-center gap-3 py-2 px-3 mx-1 border-b sticky top-0 z-30 backdrop-blur-xl shadow-[0_8px_24px_rgba(15,23,42,0.06)] rounded-t-xl transition-colors duration-200"
       :class="[
-        darkMode ? 'bg-gray-900/92 border-white/10' : 'bg-white/92 border-gray-200/80',
+        darkMode ? 'bg-gray-900/95 border-white/10' : 'bg-white/95 border-gray-200/80',
         headerGridClass,
       ]"
     >
