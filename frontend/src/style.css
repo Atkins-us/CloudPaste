@@ -67,3 +67,33 @@ body {
   overflow: hidden !important;
   word-break: break-word;
 }
+
+/* ===== 高级感美化层（2026-12-13） ===== */
+.dark body {
+  background:
+    radial-gradient(900px 520px at 15% -10%, rgba(99,102,241,.28), transparent 60%),
+    radial-gradient(800px 480px at 90% 0%, rgba(232,121,249,.16), transparent 55%),
+    #07080c !important;
+}
+.dark .card {
+  background: rgba(255,255,255,.045) !important;
+  border: 1px solid rgba(255,255,255,.09) !important;
+  border-radius: 20px !important;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 50px rgba(0,0,0,.45) !important;
+  transition: transform .25s ease, border-color .25s ease !important;
+}
+.dark .card:hover { transform: translateY(-2px); border-color: rgba(165,180,252,.35) !important; }
+.btn-primary {
+  border-radius: 14px !important;
+  background: linear-gradient(135deg,#6366f1,#a855f7) !important;
+  box-shadow: 0 8px 24px rgba(99,102,241,.35);
+  transition: transform .2s ease, box-shadow .2s ease !important;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 12px 30px rgba(99,102,241,.45); }
+.form-input { border-radius: 14px !important; }
+.dark .form-input { background: rgba(255,255,255,.05) !important; border-color: rgba(255,255,255,.12) !important; }
+::selection { background: rgba(129,140,248,.45); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(129,140,248,.35); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
