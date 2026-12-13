@@ -97,3 +97,31 @@ body {
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: rgba(129,140,248,.35); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ===== 设计系统精修 v2（对标 Linear/Vercel 级） ===== */
+:root{
+  --ease:cubic-bezier(.22,1,.36,1);
+  --ring:0 0 0 3px rgba(129,140,248,.35);
+  --elev-1:0 1px 2px rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.25);
+  --elev-2:0 2px 4px rgba(0,0,0,.3),0 20px 56px rgba(0,0,0,.5);
+}
+*{ -webkit-tap-highlight-color:transparent; }
+body{ text-rendering:optimizeLegibility; letter-spacing:-.011em; }
+h1,h2,h3{ letter-spacing:-.02em; font-weight:650; }
+button,a,input,select,textarea{ transition:all .22s var(--ease); }
+:focus-visible{ outline:none !important; box-shadow:var(--ring) !important; }
+button:active{ transform:scale(.98); }
+.dark .card{ box-shadow:var(--elev-1) !important; }
+.dark .card:hover{ box-shadow:var(--elev-2) !important; }
+table th{ font-size:12px; text-transform:uppercase; letter-spacing:.06em; opacity:.65; font-weight:600; }
+table td,table th{ padding-top:12px; padding-bottom:12px; }
+.dark tr{ border-color:rgba(255,255,255,.06) !important; }
+.dark tbody tr:hover{ background:rgba(129,140,248,.06) !important; }
+img{ border-radius:12px; }
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{ animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}
+@media (max-width:640px){
+  .card{ border-radius:16px !important; }
+  button{ min-height:44px; }
+}
