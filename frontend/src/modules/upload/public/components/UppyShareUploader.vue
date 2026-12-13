@@ -32,7 +32,7 @@
     />
 
     <!-- 分享设置表单 -->
-    <div class="mt-6 border-t pt-4 w-full overflow-hidden" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
+    <div class="mt-6 border-t pt-4 w-full px-1 sm:px-2" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
       <h3 class="text-lg font-medium mb-4" :class="darkMode ? 'text-gray-200' : 'text-gray-700'">{{ t("file.shareSettings") }}</h3>
 
       <!-- 存储配置与路径 -->
@@ -942,5 +942,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 组件特有样式 */
+.uppy-share-uploader .form-input{border-radius:13px !important;padding:11px 14px;min-height:46px;box-sizing:border-box}
+.uppy-share-uploader select.form-input{padding-right:42px}
+.uppy-share-uploader .form-label{padding-left:2px;margin-bottom:7px}
+.uppy-share-uploader .form-group{min-width:0}
 </style>

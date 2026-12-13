@@ -210,7 +210,7 @@ const isDev = import.meta.env.DEV;
 <style>
 .shell{position:relative;display:flex;flex-direction:column;min-height:100dvh;background:#f4f5fa;color:#111827;transition:background .3s,color .3s}
 .shell.dark{background:#07080c;color:#f5f5f7}
-.shell-aurora{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.shell-aurora{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;-webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent 92%);mask-image:linear-gradient(to bottom,#000 55%,transparent 92%)}
 .s-orb{position:absolute;border-radius:50%;filter:blur(90px)}
 .s-orb-a{width:640px;height:640px;left:-200px;top:-320px;background:#6366f1;opacity:.16}
 .s-orb-b{width:560px;height:560px;right:-180px;top:-260px;background:#e879f9;opacity:.11}
@@ -237,7 +237,7 @@ const isDev = import.meta.env.DEV;
 .menu-btn{display:none}
 .mobile-panel{display:none}
 .shell-main{position:relative;flex:1;display:flex;flex-direction:column;width:100%}
-.shell-main{padding-top:14px}.shell-main.with-pad{padding-bottom:32px}
+.shell-main{padding:14px 16px 0;box-sizing:border-box;overflow-x:clip}.shell-main.with-pad{padding-bottom:32px}
 .shell-view{flex:1;display:flex;flex-direction:column;transition:opacity .3s}
 .shell-view.fading{opacity:0}
 .shell-footer{position:relative;z-index:1;margin-top:auto;padding:0 16px 16px}
