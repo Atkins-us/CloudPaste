@@ -189,5 +189,4 @@ h2,h3{letter-spacing:-.018em;font-weight:650}
 /* 移动端防挤压 */
 @media(max-width:760px){
   table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
-  .flex{flex-wrap:wrap}
 }
