@@ -172,7 +172,7 @@ p,span,div{overflow-wrap:break-word}
 /* 按钮对比度与触控 */
 button{font-weight:560}
 .btn-primary,.bg-blue-600,.bg-indigo-600{color:#fff !important}
-button:disabled{opacity:.62;saturate(.55)}
+button:disabled{opacity:.62;filter:saturate(.55)}
 /* 表格表头吸顶不穿透 */
 thead th{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.95);backdrop-filter:blur(16px)}
 .dark thead th{background:rgba(17,18,26,.95)}
