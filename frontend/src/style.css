@@ -257,3 +257,5 @@ aside,[class*="drawer"]{box-shadow:24px 0 60px rgba(99,102,241,.18) !important;b
 /* 登录标签切换高度平滑 */
 form{transition:all .4s cubic-bezier(.22,1,.36,1)}
 @media(prefers-reduced-motion:reduce){main>*,[role="dialog"]{animation:none}}
+
+/* v5 deploy retrigger */
