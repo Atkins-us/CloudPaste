@@ -43,7 +43,7 @@
                 </div>
                 <!-- 文件名 -->
                 <div class="flex-1 truncate">
-                  <div :class="['font-medium truncate', darkMode ? 'text-white' : 'text-gray-900']" :title="file.filename">
+                  <div :class="['font-medium break-all leading-snug', darkMode ? 'text-white' : 'text-gray-900']" :title="file.filename">
                     {{ file.filename }}
                   </div>
                   <div class="text-xs truncate" :class="darkMode ? 'text-blue-400' : 'text-blue-600'" v-if="file.remark">
@@ -81,12 +81,12 @@
             <div>
               <span
                 v-if="file.has_password"
-                class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
+                class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0"
                 :class="darkMode ? 'bg-yellow-900/40 text-yellow-200' : 'bg-yellow-100 text-yellow-800'"
               >
                 {{ t("file.encrypted") }}
               </span>
-              <span v-else class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" :class="darkMode ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-600'">
+              <span v-else class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0" :class="darkMode ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-600'">
                 {{ t("file.noPassword") }}
               </span>
             </div>
@@ -161,7 +161,7 @@
 
                 <!-- 文件信息 -->
                 <div class="flex-1 min-w-0">
-                  <div :class="['font-medium truncate', darkMode ? 'text-white' : 'text-gray-900']" :title="file.filename">
+                  <div :class="['font-medium break-all leading-snug', darkMode ? 'text-white' : 'text-gray-900']" :title="file.filename">
                     {{ file.filename }}
                   </div>
                   <div class="text-xs mt-1" :class="darkMode ? 'text-blue-400' : 'text-blue-600'" v-if="file.remark">
@@ -187,22 +187,22 @@
               </div>
 
               <!-- 密码状态 -->
-              <div class="flex flex-col items-end ml-2">
+              <div class="flex flex-col items-end ml-2 shrink-0">
                 <span
                   v-if="file.has_password"
-                  class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
+                  class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0"
                   :class="darkMode ? 'bg-yellow-900/40 text-yellow-200' : 'bg-yellow-100 text-yellow-800'"
                 >
                   {{ t("file.encrypted") }}
                 </span>
-                <span v-else class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" :class="darkMode ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-600'">
+                <span v-else class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0" :class="darkMode ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-600'">
                   {{ t("file.noPassword") }}
                 </span>
               </div>
             </div>
 
             <!-- 操作按钮 - 移动视图 -->
-            <div class="flex justify-end mt-3 space-x-3">
+            <div class="flex flex-wrap justify-end gap-2 mt-3">
               <!-- 打开链接按钮 -->
               <button
                 @click.stop="openFileUrl(file)"

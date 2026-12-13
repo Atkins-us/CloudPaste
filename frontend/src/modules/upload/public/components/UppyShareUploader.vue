@@ -185,12 +185,12 @@
           type="button"
           @click="startUpload"
           :disabled="!canStartUpload || isUploading || loading"
-          class="btn-primary px-4 py-2 rounded-md font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors flex items-center justify-center min-w-[120px]"
+          class="btn-primary px-4 py-2 rounded-md font-semibold text-white focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors flex items-center justify-center min-w-[120px]"
           :class="[
             !canStartUpload || isUploading || loading
               ? darkMode
-                ? 'bg-gray-700 text-gray-400 cursor-not-allowed'
-                : 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                ? 'opacity-60 saturate-50 text-white cursor-not-allowed'
+                : 'opacity-60 saturate-50 text-white cursor-not-allowed'
               : darkMode
               ? 'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-600 focus:ring-offset-gray-800'
               : 'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-500 focus:ring-offset-white',
