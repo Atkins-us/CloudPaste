@@ -150,3 +150,44 @@ html:not(.dark) header{
   backdrop-filter:blur(16px) saturate(1.4);
   border-bottom:1px solid rgba(15,23,42,.06) !important;
 }
+
+/* ===== 全模块统一设计语言 v3（2026-12-13） ===== */
+/* 容器防裁切 */
+main,.shell-main{box-sizing:border-box}
+main > *{min-width:0}
+/* 卡片/面板统一玻璃拟态 */
+.card,[class*="rounded-lg"][class*="shadow"],[class*="rounded-xl"][class*="border"]{
+  border-radius:18px;
+}
+html:not(.dark) .bg-white{border-color:rgba(15,23,42,.06)}
+/* 输入框统一 13px 圆角（去胶囊感） */
+input,select,textarea{border-radius:13px !important;box-sizing:border-box;max-width:100%}
+select{padding-right:40px !important}
+label{padding-left:2px}
+/* 长文本换行 */
+td,th,.truncate{overflow-wrap:anywhere}
+p,span,div{overflow-wrap:break-word}
+/* 徽章不换行 */
+[class*="rounded-full"][class*="text-xs"],.badge{white-space:nowrap;flex-shrink:0}
+/* 按钮对比度与触控 */
+button{font-weight:560}
+.btn-primary,.bg-blue-600,.bg-indigo-600{color:#fff !important}
+button:disabled{opacity:.62;saturate(.55)}
+/* 表格表头吸顶不穿透 */
+thead th{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.95);backdrop-filter:blur(16px)}
+.dark thead th{background:rgba(17,18,26,.95)}
+tbody tr{transition:background .22s cubic-bezier(.22,1,.36,1)}
+/* 侧栏/抽屉毛玻璃 */
+aside,[class*="sidebar"],[class*="drawer"]{backdrop-filter:blur(20px) saturate(1.4)}
+/* 弹窗玻璃化 */
+[role="dialog"],.modal{border-radius:22px !important}
+/* 自然过渡统一 */
+a,button,input,select,textarea,.card{transition-timing-function:cubic-bezier(.22,1,.36,1)}
+/* 标题层级 */
+h1{letter-spacing:-.025em;font-weight:720}
+h2,h3{letter-spacing:-.018em;font-weight:650}
+/* 移动端防挤压 */
+@media(max-width:760px){
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .flex{flex-wrap:wrap}
+}
