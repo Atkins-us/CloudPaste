@@ -258,18 +258,18 @@ onMounted(async () => {
 .orb-c{width:420px;height:420px;left:42%;bottom:-280px;background:#38bdf8;opacity:.28}
 .grid-fade{position:absolute;inset:0;background-image:linear-gradient(rgba(129,140,248,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(129,140,248,.07) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent)}
 .login-stage{position:relative;z-index:1;min-height:100dvh;display:grid;place-items:center;padding:28px 18px}
-.login-card{width:min(420px,100%);padding:38px 36px 30px;border-radius:28px;background:rgba(255,255,255,.78);border:1px solid rgba(15,23,42,.08);backdrop-filter:blur(22px) saturate(1.5);box-shadow:0 2px 6px rgba(15,23,42,.06),0 32px 80px rgba(15,23,42,.16);transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s}
+.login-card{width:min(420px,100%);padding:38px 36px 30px;border-radius:28px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.55);backdrop-filter:blur(22px) saturate(1.5);box-shadow:0 24px 64px rgba(99,102,241,.14);transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s}
 .login-card:hover{transform:translateY(-3px);box-shadow:0 4px 10px rgba(15,23,42,.07),0 40px 96px rgba(15,23,42,.2)}
 .dark .login-card{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.11);box-shadow:0 2px 6px rgba(0,0,0,.4),0 32px 80px rgba(0,0,0,.55)}
-.brand{text-align:center;margin-bottom:26px}
+.brand{text-align:center;margin-bottom:26px;background:transparent !important;border:0 !important;backdrop-filter:none !important;box-shadow:none !important}
 .brand-mark{width:54px;height:54px;margin:0 auto 14px;border-radius:17px;background:linear-gradient(135deg,#6366f1,#a855f7 55%,#e879f9);display:grid;place-items:center;box-shadow:0 14px 34px rgba(99,102,241,.45)}
 .brand-mark span{width:24px;height:24px;border-radius:8px;background:rgba(255,255,255,.92);box-shadow:inset 0 0 0 6px rgba(99,102,241,.28)}
 .brand-name{margin:0;font-size:13px;font-weight:650;letter-spacing:.16em;text-transform:uppercase;opacity:.55}
 .brand h1{margin:8px 0 0;font-size:27px;font-weight:700;letter-spacing:-.025em}
 .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:15px;background:rgba(15,23,42,.06);margin-bottom:24px}
 .dark .mode-switch{background:rgba(255,255,255,.07)}
-.mode-switch button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;border:0;border-radius:12px;background:transparent;color:inherit;font-size:14px;font-weight:560;opacity:.62;cursor:pointer;transition:all .25s cubic-bezier(.22,1,.36,1)}
-.mode-switch button.active{opacity:1;background:#fff;box-shadow:0 3px 12px rgba(15,23,42,.13)}
+.mode-switch button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;border-radius:12px;background:transparent;color:inherit;font-size:13px;font-weight:560;opacity:.62;cursor:pointer;transition:all .25s cubic-bezier(.22,1,.36,1)}
+.mode-switch button.active{opacity:1;background:rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(15,23,42,.08)}
 .dark .mode-switch button.active{background:rgba(255,255,255,.13);box-shadow:0 3px 14px rgba(0,0,0,.35)}
 .login-form{display:grid;gap:17px}
 .field{display:grid;gap:8px;font-size:13.5px;font-weight:600;letter-spacing:.01em}

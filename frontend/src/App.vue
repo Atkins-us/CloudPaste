@@ -215,8 +215,8 @@ const isDev = import.meta.env.DEV;
 .s-orb-a{width:640px;height:640px;left:-200px;top:-320px;background:#6366f1;opacity:.16}
 .s-orb-b{width:560px;height:560px;right:-180px;top:-260px;background:#e879f9;opacity:.11}
 .dark .s-orb-a{opacity:.26}.dark .s-orb-b{opacity:.16}
-.shell-header{position:sticky;top:0;z-index:50;padding:12px 16px 0}
-.header-inner{position:relative;max-width:80rem;margin:0 auto;height:62px;display:flex;align-items:center;gap:18px;padding:0 12px 0 16px;border-radius:20px;background:rgba(255,255,255,.72);border:1px solid rgba(15,23,42,.07);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 1px 3px rgba(15,23,42,.05),0 18px 44px rgba(15,23,42,.09)}
+.shell-header{position:relative;z-index:40;padding:12px 16px 0;background:transparent !important;border:0 !important;backdrop-filter:none !important}
+.header-inner{position:relative;border-color:rgba(15,23,42,.045);max-width:80rem;margin:0 auto;height:62px;display:flex;align-items:center;gap:18px;padding:0 12px 0 16px;border-radius:20px;background:rgba(255,255,255,.72);border:1px solid rgba(15,23,42,.045);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 12px 36px rgba(15,23,42,.07)}
 .dark .header-inner{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);box-shadow:0 1px 3px rgba(0,0,0,.4),0 18px 44px rgba(0,0,0,.45)}
 .brand-lockup{display:flex;align-items:center;gap:11px;color:inherit;text-decoration:none;flex-shrink:0}
 .brand-mark{width:37px;height:37px;border-radius:12px;background:linear-gradient(135deg,#6366f1,#a855f7 55%,#e879f9);display:grid;place-items:center;box-shadow:0 9px 24px rgba(99,102,241,.42);transition:transform .25s cubic-bezier(.22,1,.36,1)}
@@ -236,8 +236,8 @@ const isDev = import.meta.env.DEV;
 .dark .icon-btn .dot{box-shadow:0 0 0 2.5px #15161d}
 .menu-btn{display:none}
 .mobile-panel{display:none}
-.shell-main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;width:100%}
-.shell-main.with-pad{padding-bottom:32px}
+.shell-main{position:relative;flex:1;display:flex;flex-direction:column;width:100%}
+.shell-main{padding-top:14px}.shell-main.with-pad{padding-bottom:32px}
 .shell-view{flex:1;display:flex;flex-direction:column;transition:opacity .3s}
 .shell-view.fading{opacity:0}
 .shell-footer{position:relative;z-index:1;margin-top:auto;padding:0 16px 16px}
