@@ -139,332 +139,121 @@ const isDev = import.meta.env.DEV;
 </script>
 
 <template>
-  <div :class="['app-container min-h-[100dvh] transition-colors duration-200', isDarkMode ? 'bg-custom-bg-900 text-custom-text-dark' : 'bg-custom-bg-50 text-custom-text']">
-    <header :class="['sticky top-0 z-50 shadow-sm transition-colors', isDarkMode ? 'bg-custom-surface-dark' : 'bg-custom-surface']">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between h-16">
-          <div class="flex">
-            <div class="flex-shrink-0 flex items-center">
-              <h1 class="text-xl font-bold">{{ siteConfigStore.siteTitle || $t("app.title") }}</h1>
-            </div>
-            <nav class="hidden sm:ml-6 sm:flex sm:space-x-8">
-              <router-link
-                to="/"
-                v-if="canShowHomeEntry"
-                :class="[
-                  activePage === 'home' ? 'border-primary-500 text-current' : 'border-transparent hover:border-gray-300',
-                  'inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors duration-200',
-                  activePage !== 'home' && isDarkMode ? 'text-gray-300 hover:text-gray-100' : activePage !== 'home' ? 'text-gray-500 hover:text-gray-700' : '',
-                ]"
-              >
-                {{ $t("nav.home") }}
-              </router-link>
-              <router-link
-                to="/upload"
-                v-if="canShowUploadEntry"
-                :class="[
-                  activePage === 'upload' ? 'border-primary-500 text-current' : 'border-transparent hover:border-gray-300',
-                  'inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors duration-200',
-                  activePage !== 'upload' && isDarkMode ? 'text-gray-300 hover:text-gray-100' : activePage !== 'upload' ? 'text-gray-500 hover:text-gray-700' : '',
-                ]"
-              >
-                {{ $t("nav.upload") }}
-              </router-link>
-              <router-link
-                to="/mount-explorer"
-                v-if="canShowMountEntry"
-                :class="[
-                  activePage === 'mount-explorer' ? 'border-primary-500 text-current' : 'border-transparent hover:border-gray-300',
-                  'inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors duration-200',
-                  activePage !== 'mount-explorer' && isDarkMode ? 'text-gray-300 hover:text-gray-100' : activePage !== 'mount-explorer' ? 'text-gray-500 hover:text-gray-700' : '',
-                ]"
-              >
-                {{ $t("nav.mountExplorer") }}
-              </router-link>
-              <router-link
-                to="/admin"
-                :class="[
-                  activePage === 'admin' ? 'border-primary-500 text-current' : 'border-transparent hover:border-gray-300',
-                  'inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors duration-200',
-                  activePage !== 'admin' && isDarkMode ? 'text-gray-300 hover:text-gray-100' : activePage !== 'admin' ? 'text-gray-500 hover:text-gray-700' : '',
-                ]"
-              >
-                {{ $t("nav.admin") }}
-              </router-link>
-            </nav>
-          </div>
-          <div class="hidden sm:ml-6 sm:flex sm:items-center space-x-2">
-            <a
-              :href="githubUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              :class="[
-                'p-2 rounded-full focus:outline-none transition-colors',
-                isDarkMode ? 'text-gray-300 hover:text-white hover:bg-gray-700' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100',
-              ]"
-              aria-label="GitHub"
-              title="GitHub"
-            >
-              <IconGithub size="md" aria-hidden="true" />
-            </a>
+  <div class="shell" :class="{ dark: isDarkMode }">
+    <div class="shell-aurora" aria-hidden="true"><i class="s-orb s-orb-a"></i><i class="s-orb s-orb-b"></i></div>
 
-            <button
-              v-if="canShowAnnouncementEntry"
-              type="button"
-              @click="openAnnouncement"
-              :class="[
-                'relative p-2 rounded-full focus:outline-none transition-colors',
-                isDarkMode ? 'text-gray-300 hover:text-white hover:bg-gray-700' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100',
-              ]"
-              :aria-label="$t('announcement.title')"
-              :title="$t('announcement.title')"
-            >
-              <IconBell size="md" aria-hidden="true" />
-              <span
-                v-if="hasUnseenAnnouncement"
-                class="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2"
-                :class="isDarkMode ? 'ring-gray-800' : 'ring-white'"
-                aria-hidden="true"
-              ></span>
-            </button>
+    <header class="shell-header">
+      <div class="header-inner">
+        <router-link to="/" class="brand-lockup" :aria-label="siteConfigStore.siteTitle || $t('app.title')">
+          <span class="brand-mark" aria-hidden="true"><i></i></span>
+          <span class="brand-title">{{ siteConfigStore.siteTitle || $t("app.title") }}</span>
+        </router-link>
 
-            <LanguageSwitcher :darkMode="isDarkMode" />
+        <nav class="pill-nav" aria-label="Primary">
+          <router-link v-if="canShowHomeEntry" to="/" :class="{ active: activePage === 'home' }">{{ $t("nav.home") }}</router-link>
+          <router-link v-if="canShowUploadEntry" to="/upload" :class="{ active: activePage === 'upload' }">{{ $t("nav.upload") }}</router-link>
+          <router-link v-if="canShowMountEntry" to="/mount-explorer" :class="{ active: activePage === 'mount-explorer' }">{{ $t("nav.mountExplorer") }}</router-link>
+          <router-link to="/admin" :class="{ active: activePage === 'admin' }">{{ $t("nav.admin") }}</router-link>
+        </nav>
 
-            <button
-              type="button"
-              @click="toggleThemeMode"
-              :class="[
-                'p-2 rounded-full focus:outline-none transition-colors mr-2',
-                isDarkMode ? 'text-yellow-300 hover:text-yellow-200 hover:bg-gray-700' : 'text-gray-400 hover:text-gray-500 hover:bg-gray-100',
-              ]"
-            >
-              <span class="sr-only">{{ $t("theme.toggle") }}</span>
-              <IconComputerDesktop v-if="themeMode === 'auto'" size="md" aria-hidden="true" />
-              <IconMoon v-else-if="themeMode === 'dark'" size="md" aria-hidden="true" />
-              <IconSun v-else size="md" aria-hidden="true" />
-            </button>
-          </div>
-
-          <!-- 移动端菜单按钮 -->
-          <div class="flex items-center sm:hidden">
-            <a
-              :href="githubUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              :class="[
-                'p-2 rounded-full focus:outline-none transition-colors mr-2',
-                isDarkMode ? 'text-gray-300 hover:text-white hover:bg-gray-700' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100',
-              ]"
-              aria-label="GitHub"
-              title="GitHub"
-            >
-              <IconGithub size="md" aria-hidden="true" />
-            </a>
-
-            <button
-              v-if="canShowAnnouncementEntry"
-              type="button"
-              @click="openAnnouncement"
-              :class="[
-                'relative p-2 rounded-full focus:outline-none transition-colors mr-2',
-                isDarkMode ? 'text-gray-300 hover:text-white hover:bg-gray-700' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100',
-              ]"
-              :aria-label="$t('announcement.title')"
-              :title="$t('announcement.title')"
-            >
-              <IconBell size="md" aria-hidden="true" />
-              <span
-                v-if="hasUnseenAnnouncement"
-                class="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2"
-                :class="isDarkMode ? 'ring-gray-800' : 'ring-white'"
-                aria-hidden="true"
-              ></span>
-            </button>
-
-            <LanguageSwitcher :darkMode="isDarkMode" class="mr-2" />
-
-            <button
-              type="button"
-              @click="toggleThemeMode"
-              :class="[
-                'p-2 rounded-full focus:outline-none transition-colors mr-2',
-                isDarkMode ? 'text-yellow-300 hover:text-yellow-200 hover:bg-gray-700' : 'text-gray-400 hover:text-gray-500 hover:bg-gray-100',
-              ]"
-              :aria-label="$t('theme.toggle')"
-            >
-              <span class="sr-only">{{ $t("theme.toggle") }}</span>
-              <IconComputerDesktop v-if="themeMode === 'auto'" size="md" aria-hidden="true" />
-              <IconMoon v-else-if="themeMode === 'dark'" size="md" aria-hidden="true" />
-              <IconSun v-else size="md" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              @click="toggleMobileMenu"
-              :class="[
-                'inline-flex items-center justify-center p-2 rounded-full focus:outline-none transition-all duration-200',
-                isMobileMenuOpen
-                  ? isDarkMode
-                    ? 'bg-gray-700 text-white'
-                    : 'bg-gray-200 text-gray-900'
-                  : isDarkMode
-                  ? 'text-gray-300 hover:text-white hover:bg-gray-700'
-                  : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100',
-              ]"
-              :aria-expanded="isMobileMenuOpen"
-              :aria-label="$t('nav.menu')"
-            >
-              <!-- 菜单图标 -->
-              <!-- 关闭图标 -->
-              <IconHamburger v-if="!isMobileMenuOpen" size="lg" aria-hidden="true" />
-              <IconClose v-else size="lg" aria-hidden="true" />
-            </button>
-          </div>
+        <div class="header-actions">
+          <a :href="githubUrl" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="GitHub" title="GitHub">
+            <IconGithub size="md" aria-hidden="true" />
+          </a>
+          <button v-if="canShowAnnouncementEntry" type="button" class="icon-btn" @click="openAnnouncement" :aria-label="$t('announcement.title')" :title="$t('announcement.title')">
+            <IconBell size="md" aria-hidden="true" />
+            <span v-if="hasUnseenAnnouncement" class="dot" aria-hidden="true"></span>
+          </button>
+          <LanguageSwitcher :darkMode="isDarkMode" />
+          <button type="button" class="icon-btn" @click="toggleThemeMode" :aria-label="$t('theme.toggle')">
+            <span class="sr-only">{{ $t("theme.toggle") }}</span>
+            <IconComputerDesktop v-if="themeMode === 'auto'" size="md" aria-hidden="true" />
+            <IconMoon v-else-if="themeMode === 'dark'" size="md" aria-hidden="true" />
+            <IconSun v-else size="md" aria-hidden="true" />
+          </button>
+          <button type="button" class="icon-btn menu-btn" @click="toggleMobileMenu" :aria-expanded="isMobileMenuOpen" :aria-label="$t('nav.menu')">
+            <IconHamburger v-if="!isMobileMenuOpen" size="lg" aria-hidden="true" />
+            <IconClose v-else size="lg" aria-hidden="true" />
+          </button>
         </div>
       </div>
 
-      <!-- 移动端菜单面板 -->
-      <div class="sm:hidden overflow-hidden transition-all duration-300 ease-in-out" :class="[isMobileMenuOpen ? 'max-h-80' : 'max-h-0']">
-        <div :class="['py-3 border-t transition-colors', isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200']">
-          <router-link
-            to="/"
-            @click="isMobileMenuOpen = false"
-            v-if="canShowHomeEntry"
-            :class="[
-              'flex items-center px-4 py-3 transition-colors duration-200',
-              activePage === 'home'
-                ? isDarkMode
-                  ? 'bg-gray-700 text-white'
-                  : 'bg-gray-100 text-gray-900'
-                : isDarkMode
-                ? 'text-gray-300 hover:bg-gray-700 hover:text-white'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
-            ]"
-          >
-            <span class="ml-2">{{ $t("nav.home") }}</span>
-          </router-link>
-          <router-link
-            to="/upload"
-            @click="isMobileMenuOpen = false"
-            v-if="canShowUploadEntry"
-            :class="[
-              'flex items-center px-4 py-3 transition-colors duration-200',
-              activePage === 'upload'
-                ? isDarkMode
-                  ? 'bg-gray-700 text-white'
-                  : 'bg-gray-100 text-gray-900'
-                : isDarkMode
-                ? 'text-gray-300 hover:bg-gray-700 hover:text-white'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
-            ]"
-          >
-            <span class="ml-2">{{ $t("nav.upload") }}</span>
-          </router-link>
-          <router-link
-            to="/mount-explorer"
-            @click="isMobileMenuOpen = false"
-            v-if="canShowMountEntry"
-            :class="[
-              'flex items-center px-4 py-3 transition-colors duration-200',
-              activePage === 'mount-explorer'
-                ? isDarkMode
-                  ? 'bg-gray-700 text-white'
-                  : 'bg-gray-100 text-gray-900'
-                : isDarkMode
-                ? 'text-gray-300 hover:bg-gray-700 hover:text-white'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
-            ]"
-          >
-            <span class="ml-2">{{ $t("nav.mountExplorer") }}</span>
-          </router-link>
-          <router-link
-            to="/admin"
-            @click="isMobileMenuOpen = false"
-            :class="[
-              'flex items-center px-4 py-3 transition-colors duration-200',
-              activePage === 'admin'
-                ? isDarkMode
-                  ? 'bg-gray-700 text-white'
-                  : 'bg-gray-100 text-gray-900'
-                : isDarkMode
-                ? 'text-gray-300 hover:bg-gray-700 hover:text-white'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
-            ]"
-          >
-            <span class="ml-2">{{ $t("nav.admin") }}</span>
-          </router-link>
-        </div>
-      </div>
+      <nav class="mobile-panel" :class="{ open: isMobileMenuOpen }" aria-label="Mobile">
+        <router-link v-if="canShowHomeEntry" to="/" @click="isMobileMenuOpen = false" :class="{ active: activePage === 'home' }">{{ $t("nav.home") }}</router-link>
+        <router-link v-if="canShowUploadEntry" to="/upload" @click="isMobileMenuOpen = false" :class="{ active: activePage === 'upload' }">{{ $t("nav.upload") }}</router-link>
+        <router-link v-if="canShowMountEntry" to="/mount-explorer" @click="isMobileMenuOpen = false" :class="{ active: activePage === 'mount-explorer' }">{{ $t("nav.mountExplorer") }}</router-link>
+        <router-link to="/admin" @click="isMobileMenuOpen = false" :class="{ active: activePage === 'admin' }">{{ $t("nav.admin") }}</router-link>
+      </nav>
     </header>
 
-    <main class="flex-1 flex flex-col" :class="activePage !== 'admin' ? 'pb-8' : ''">
-      <router-view :dark-mode="isDarkMode" class="transition-opacity duration-300 flex-1 flex flex-col" :class="{ 'opacity-0': transitioning }" />
+    <main class="shell-main" :class="{ 'with-pad': activePage !== 'admin' }">
+      <router-view :dark-mode="isDarkMode" class="shell-view" :class="{ fading: transitioning }" />
     </main>
 
-    <footer v-if="shouldShowFooter" :class="['border-t transition-colors mt-auto', isDarkMode ? 'bg-custom-surface-dark border-gray-700' : 'bg-custom-surface border-gray-200']">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center py-6">
+    <footer v-if="shouldShowFooter" class="shell-footer">
+      <div class="footer-inner">
         <FooterMarkdownRenderer :content="siteConfigStore.siteFooterMarkdown" :dark-mode="isDarkMode" />
       </div>
     </footer>
 
-    <!-- 添加环境切换器组件 (在开发环境或管理员登录状态下显示) -->
-    <!-- <EnvSwitcher v-if="showEnvSwitcher" /> -->
-
-    <!-- PWA 安装提示组件 -->
     <PWAInstallPrompt :dark-mode="isDarkMode" />
-
-    <!-- 公告：全站右上角入口打开 -->
-    <AnnouncementModal
-      ref="announcementModalRef"
-      :content="siteConfigStore.siteAnnouncementContent"
-      :enabled="siteConfigStore.siteAnnouncementEnabled"
-      :dark-mode="isDarkMode"
-      :auto-open="false"
-    />
-
-    <!-- 全局音乐播放器 -->
+    <AnnouncementModal ref="announcementModalRef" :content="siteConfigStore.siteAnnouncementContent" :enabled="siteConfigStore.siteAnnouncementEnabled" :dark-mode="isDarkMode" :auto-open="false" />
     <GlobalMusicPlayer />
-
-    <!-- 全局消息提示（Notivue） -->
     <Notivue v-slot="item">
       <NotivueSwipe :item="item">
-        <Notification
-          :item="item"
-          :theme="isDarkMode ? cloudPasteDarkTheme : cloudPasteLightTheme"
-        />
+        <Notification :item="item" :theme="isDarkMode ? cloudPasteDarkTheme : cloudPasteLightTheme" />
       </NotivueSwipe>
     </Notivue>
   </div>
 </template>
 
 <style>
-/* 全局样式 */
-.app-container {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
+.shell{position:relative;display:flex;flex-direction:column;min-height:100dvh;background:#f4f5fa;color:#111827;transition:background .3s,color .3s}
+.shell.dark{background:#07080c;color:#f5f5f7}
+.shell-aurora{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.s-orb{position:absolute;border-radius:50%;filter:blur(90px)}
+.s-orb-a{width:640px;height:640px;left:-200px;top:-320px;background:#6366f1;opacity:.16}
+.s-orb-b{width:560px;height:560px;right:-180px;top:-260px;background:#e879f9;opacity:.11}
+.dark .s-orb-a{opacity:.26}.dark .s-orb-b{opacity:.16}
+.shell-header{position:sticky;top:0;z-index:50;padding:12px 16px 0}
+.header-inner{position:relative;max-width:80rem;margin:0 auto;height:62px;display:flex;align-items:center;gap:18px;padding:0 12px 0 16px;border-radius:20px;background:rgba(255,255,255,.72);border:1px solid rgba(15,23,42,.07);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 1px 3px rgba(15,23,42,.05),0 18px 44px rgba(15,23,42,.09)}
+.dark .header-inner{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);box-shadow:0 1px 3px rgba(0,0,0,.4),0 18px 44px rgba(0,0,0,.45)}
+.brand-lockup{display:flex;align-items:center;gap:11px;color:inherit;text-decoration:none;flex-shrink:0}
+.brand-mark{width:37px;height:37px;border-radius:12px;background:linear-gradient(135deg,#6366f1,#a855f7 55%,#e879f9);display:grid;place-items:center;box-shadow:0 9px 24px rgba(99,102,241,.42);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.brand-lockup:hover .brand-mark{transform:translateY(-1.5px) rotate(-3deg)}
+.brand-mark i{width:16px;height:16px;border-radius:5.5px;background:rgba(255,255,255,.94);box-shadow:inset 0 0 0 4px rgba(99,102,241,.3)}
+.brand-title{font-size:18.5px;font-weight:720;letter-spacing:-.025em;white-space:nowrap}
+.pill-nav{display:flex;gap:3px;margin:0 auto;padding:4px;border-radius:99px;background:rgba(15,23,42,.055)}
+.dark .pill-nav{background:rgba(255,255,255,.06)}
+.pill-nav a{padding:8px 17px;border-radius:99px;color:inherit;text-decoration:none;font-size:14px;font-weight:560;opacity:.62;transition:all .25s cubic-bezier(.22,1,.36,1);white-space:nowrap}
+.pill-nav a:hover{opacity:1}
+.pill-nav a.active{opacity:1;background:#fff;box-shadow:0 3px 13px rgba(15,23,42,.14)}
+.dark .pill-nav a.active{background:rgba(255,255,255,.14);box-shadow:0 3px 15px rgba(0,0,0,.4)}
+.header-actions{display:flex;align-items:center;gap:4px;margin-left:auto}
+.icon-btn{position:relative;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:13px;background:transparent;color:inherit;opacity:.72;cursor:pointer;transition:all .22s cubic-bezier(.22,1,.36,1);text-decoration:none}
+.icon-btn:hover{opacity:1;background:rgba(129,140,248,.13);transform:translateY(-1px)}
+.icon-btn .dot{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2.5px rgba(255,255,255,.85)}
+.dark .icon-btn .dot{box-shadow:0 0 0 2.5px #15161d}
+.menu-btn{display:none}
+.mobile-panel{display:none}
+.shell-main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;width:100%}
+.shell-main.with-pad{padding-bottom:32px}
+.shell-view{flex:1;display:flex;flex-direction:column;transition:opacity .3s}
+.shell-view.fading{opacity:0}
+.shell-footer{position:relative;z-index:1;margin-top:auto;padding:0 16px 16px}
+.footer-inner{max-width:80rem;margin:0 auto;padding:22px;text-align:center;border-radius:20px;background:rgba(255,255,255,.6);border:1px solid rgba(15,23,42,.06);backdrop-filter:blur(16px)}
+.dark .footer-inner{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.08)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+@media(max-width:760px){
+  .pill-nav{display:none}
+  .menu-btn{display:grid}
+  .shell-header{padding:10px 10px 0}
+  .header-inner{height:58px;border-radius:17px}
+  .mobile-panel{display:grid;gap:3px;max-width:80rem;margin:8px auto 0;padding:0 8px;border-radius:18px;background:rgba(255,255,255,.82);border:1px solid rgba(15,23,42,.07);backdrop-filter:blur(20px);max-height:0;overflow:hidden;opacity:0;transition:all .32s cubic-bezier(.22,1,.36,1)}
+  .dark .mobile-panel{background:rgba(22,23,31,.88);border-color:rgba(255,255,255,.1)}
+  .mobile-panel.open{max-height:320px;opacity:1;padding:8px}
+  .mobile-panel a{padding:13px 15px;border-radius:13px;color:inherit;text-decoration:none;font-size:15px;font-weight:560;opacity:.7}
+  .mobile-panel a.active{opacity:1;background:rgba(129,140,248,.14)}
 }
-
-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-/* 移动端菜单过渡动画 */
-.sm\:hidden {
-  transition: all 0.3s ease-in-out;
-}
-
-/* 按钮触摸反馈 */
-@media (max-width: 640px) {
-  button,
-  a {
-    -webkit-tap-highlight-color: transparent;
-  }
-}
-
-/* 禁用移动端点击时的蓝色高亮 */
-* {
-  -webkit-tap-highlight-color: transparent;
-}
+@media(prefers-reduced-motion:reduce){.shell *{transition-duration:.01ms !important}}
 </style>
