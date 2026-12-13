@@ -125,3 +125,28 @@ img{ border-radius:12px; }
   .card{ border-radius:16px !important; }
   button{ min-height:44px; }
 }
+
+/* ===== 浅色模式高级感 ===== */
+html:not(.dark) body{
+  background:
+    radial-gradient(900px 520px at 15% -10%, rgba(99,102,241,.14), transparent 60%),
+    radial-gradient(800px 480px at 90% 0%, rgba(232,121,249,.10), transparent 55%),
+    #f6f7fb !important;
+}
+html:not(.dark) .card{
+  background:rgba(255,255,255,.82) !important;
+  border:1px solid rgba(15,23,42,.07) !important;
+  border-radius:20px !important;
+  backdrop-filter:blur(14px);
+  box-shadow:0 1px 2px rgba(15,23,42,.05),0 16px 40px rgba(15,23,42,.08) !important;
+  transition:transform .25s var(--ease),box-shadow .25s var(--ease) !important;
+}
+html:not(.dark) .card:hover{
+  transform:translateY(-2px);
+  box-shadow:0 2px 4px rgba(15,23,42,.06),0 24px 56px rgba(15,23,42,.12) !important;
+}
+html:not(.dark) header{
+  background:rgba(255,255,255,.75) !important;
+  backdrop-filter:blur(16px) saturate(1.4);
+  border-bottom:1px solid rgba(15,23,42,.06) !important;
+}
