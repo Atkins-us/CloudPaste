@@ -215,7 +215,7 @@ const isDev = import.meta.env.DEV;
 .s-orb-a{width:640px;height:640px;left:-200px;top:-320px;background:#6366f1;opacity:.16}
 .s-orb-b{width:560px;height:560px;right:-180px;top:-260px;background:#e879f9;opacity:.11}
 .dark .s-orb-a{opacity:.26}.dark .s-orb-b{opacity:.16}
-.shell-header{position:relative;z-index:40;padding:12px 16px 0;background:transparent !important;border:0 !important;backdrop-filter:none !important}
+.shell-header{position:relative;position:relative;z-index:40;padding:12px 16px 0;background:transparent !important;border:0 !important;backdrop-filter:none !important}
 .header-inner{position:relative;z-index:2;overflow:visible;border-color:rgba(15,23,42,.045);max-width:80rem;margin:0 auto;height:62px;display:flex;align-items:center;gap:18px;padding:0 12px 0 16px;border-radius:20px;background:rgba(255,255,255,.72);border:1px solid rgba(15,23,42,.045);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 12px 36px rgba(15,23,42,.07)}
 .dark .header-inner{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);box-shadow:0 1px 3px rgba(0,0,0,.4),0 18px 44px rgba(0,0,0,.45)}
 .brand-lockup{display:flex;align-items:center;gap:11px;color:inherit;text-decoration:none;flex-shrink:0}
@@ -234,7 +234,7 @@ const isDev = import.meta.env.DEV;
 .icon-btn:hover{opacity:1;background:rgba(129,140,248,.13);transform:translateY(-1px)}
 .icon-btn .dot{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2.5px rgba(255,255,255,.85)}
 .dark .icon-btn .dot{box-shadow:0 0 0 2.5px #15161d}
-.menu-btn{display:none}
+.menu-btn{display:none}.menu-btn svg{transition:transform .35s cubic-bezier(.22,1,.36,1),opacity .25s}.menu-btn[aria-expanded="true"] svg{transform:rotate(90deg)}
 .mobile-panel{display:none}
 .shell-main{position:relative;flex:1;display:flex;flex-direction:column;width:100%}
 .shell-main{padding:14px 16px 0;box-sizing:border-box;overflow-x:clip}.shell-main.with-pad{padding-bottom:32px}
@@ -247,9 +247,9 @@ const isDev = import.meta.env.DEV;
 @media(max-width:760px){
   .pill-nav{display:none}
   .menu-btn{display:grid}
-  .shell-header{padding:10px 10px 0}
+  .shell-header{position:relative;padding:10px 10px 0}
   .header-inner{height:58px;border-radius:17px}
-  .mobile-panel{display:grid;gap:3px;max-width:80rem;margin:8px auto 0;padding:0 8px;border-radius:18px;background:rgba(255,255,255,.96);border:1px solid transparent;backdrop-filter:blur(24px) saturate(1.5);box-shadow:0 20px 48px rgba(15,23,42,.12);max-height:0;overflow:hidden;opacity:0;visibility:hidden;transform:translateY(-6px);pointer-events:none;transition:all .32s cubic-bezier(.22,1,.36,1)}
+  .mobile-panel{position:absolute;left:12px;right:12px;top:calc(100% + 8px);z-index:80;display:grid;gap:3px;margin:0;padding:0 8px;border-radius:18px;background:rgba(255,255,255,.96);border:1px solid transparent;backdrop-filter:blur(24px) saturate(1.5);box-shadow:0 20px 48px rgba(15,23,42,.12);max-height:0;overflow:hidden;opacity:0;visibility:hidden;transform:translateY(-6px);pointer-events:none;transition:all .32s cubic-bezier(.22,1,.36,1)}
   .dark .mobile-panel{background:rgba(22,23,31,.96);border-color:rgba(255,255,255,.1)}
   .mobile-panel.open{max-height:320px;opacity:1;visibility:visible;transform:none;pointer-events:auto;padding:8px;border-color:rgba(15,23,42,.07)}
   .mobile-panel a{padding:13px 15px;border-radius:13px;color:inherit;text-decoration:none;font-size:15px;font-weight:560;opacity:.7}

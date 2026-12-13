@@ -6,7 +6,7 @@
     <!-- 页面标题和模式切换 -->
     <div class="header mb-4 border-b pb-2" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
       <div class="flex justify-between items-center">
-        <h2 class="text-xl font-semibold">{{ $t("markdown.title") }}</h2>
+        <h2 class="text-xl font-semibold" style="transition:opacity .3s">{{ isPlainTextMode ? $t("markdown.plainTextTitle", "纯文本编辑器") : $t("markdown.title") }}</h2>
         <button
           class="px-2 py-1 text-sm rounded transition-colors"
           :class="darkMode ? 'bg-gray-700 hover:bg-gray-600 text-gray-200' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'"

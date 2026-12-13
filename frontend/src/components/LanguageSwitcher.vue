@@ -13,7 +13,7 @@
     <IconTranslate />
 
     <!-- 当前语言指示器 -->
-    <span class="absolute top-0 right-0 inline-flex items-center justify-center h-3 w-3 rounded-full bg-blue-500 text-xs text-white">
+    <span class="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center h-4 min-w-4 px-0.5 rounded-full bg-indigo-500 text-[9px] leading-none text-white shadow">
       {{ currentLanguage === "zh-CN" ? "zh" : "en" }}
     </span>
 

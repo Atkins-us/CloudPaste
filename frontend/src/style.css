@@ -205,3 +205,55 @@ main > *,main > * > *{max-width:100%;min-width:0}
   h1,h2,h3{overflow-wrap:anywhere}
   button{max-width:100%}
 }
+
+/* ===== v5 过渡色与自然动画（2026-12-13 审核修复） ===== */
+:root{--glow:rgba(129,140,248,.28);--glow2:rgba(232,121,249,.16);--edge:linear-gradient(135deg,rgba(129,140,248,.45),rgba(232,121,249,.25),rgba(255,255,255,.1))}
+/* 1 边界过渡色：玻璃底+彩色光晕+渐变描边，杜绝硬切 */
+html:not(.dark) .card,html:not(.dark) [class*="bg-white"]{
+  background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(238,240,255,.78)) !important;
+  backdrop-filter:blur(18px) saturate(1.5);
+  border:1px solid rgba(129,140,248,.22) !important;
+  box-shadow:0 1px 2px rgba(99,102,241,.06),0 12px 36px rgba(99,102,241,.13),0 28px 70px rgba(168,85,247,.10) !important;
+}
+.dark .card,.dark [class*="bg-gray-800"],.dark [class*="bg-gray-900"]{
+  background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05)) !important;
+  border:1px solid rgba(165,180,252,.18) !important;
+  box-shadow:0 12px 40px rgba(0,0,0,.45),0 0 0 1px rgba(129,140,248,.06),0 24px 70px rgba(99,102,241,.16) !important;
+}
+button:not(.btn-primary){box-shadow:0 2px 10px rgba(99,102,241,.10)}
+/* 黄色提示框过渡色 */
+[class*="bg-yellow"],[class*="bg-amber"]{
+  background:linear-gradient(150deg,rgba(254,249,195,.92),rgba(253,230,138,.55)) !important;
+  border:1px solid rgba(245,158,11,.28) !important;
+  box-shadow:0 10px 32px rgba(245,158,11,.16) !important;backdrop-filter:blur(12px);
+}
+/* 编辑器卡片统一圆角、去方角顶边 */
+.vditor,.vditor-toolbar,.editor-wrapper>div,[class*="editor"]>[class*="border"]{border-radius:18px !important;overflow:hidden}
+.vditor-toolbar{border-bottom:1px solid rgba(129,140,248,.16) !important;background:linear-gradient(180deg,rgba(238,240,255,.85),rgba(255,255,255,.6)) !important}
+.dark .vditor-toolbar{background:linear-gradient(180deg,rgba(99,102,241,.14),rgba(255,255,255,.03)) !important}
+/* 工具栏分隔竖线不悬空 */
+.vditor-toolbar__divider{height:18px !important;align-self:center;opacity:.35;background:linear-gradient(180deg,transparent,rgba(99,102,241,.5),transparent) !important;width:1px !important}
+/* 2 页面入场淡入上浮、加载过渡 */
+@keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+main>*{animation:pageIn .45s cubic-bezier(.22,1,.36,1) both}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+[class*="animate-pulse"]{background:linear-gradient(100deg,rgba(129,140,248,.08) 40%,rgba(129,140,248,.2) 50%,rgba(129,140,248,.08) 60%);background-size:200% 100%;animation:shimmer 1.4s linear infinite}
+[class*="loading"],[class*="progress"]{transition:opacity .4s ease,width .4s cubic-bezier(.22,1,.36,1)}
+/* 4 开关控件比例修复 */
+button[role="switch"],[class*="switch"]{width:46px !important;height:26px !important;min-height:26px !important;flex:none;border-radius:99px !important;position:relative}
+button[role="switch"]>span,[class*="switch"]>span{width:20px !important;height:20px !important;border-radius:50% !important;transition:transform .3s cubic-bezier(.22,1,.36,1) !important}
+input[type="checkbox"].peer+div,input[type="checkbox"].peer+span{width:46px !important;height:26px !important;min-height:26px !important;flex:none}
+input[type="checkbox"].peer+div::after,input[type="checkbox"].peer+span::after{width:20px !important;height:20px !important}
+/* 5 遮罩统一模糊覆盖顶栏、弹窗抽屉过渡 */
+[class*="bg-black/"],[class*="bg-gray-900/"],.modal-backdrop,[class*="overlay"]{
+  backdrop-filter:blur(10px) saturate(1.3);background:rgba(15,18,38,.42) !important;z-index:90 !important;
+  transition:opacity .35s ease;
+}
+[role="dialog"],.modal{animation:pageIn .38s cubic-bezier(.22,1,.36,1) both;box-shadow:0 24px 70px rgba(76,29,149,.28),0 0 0 1px rgba(165,180,252,.25) !important}
+aside,[class*="drawer"]{box-shadow:24px 0 60px rgba(99,102,241,.18) !important;border-right:1px solid rgba(165,180,252,.25) !important;transition:transform .42s cubic-bezier(.22,1,.36,1) !important}
+/* 搜索弹窗不截断 */
+[role="dialog"] input{white-space:normal}
+[role="dialog"] [class*="truncate"]{white-space:normal;overflow-wrap:anywhere}
+/* 登录标签切换高度平滑 */
+form{transition:all .4s cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){main>*,[role="dialog"]{animation:none}}
