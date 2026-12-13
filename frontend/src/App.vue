@@ -255,5 +255,11 @@ const isDev = import.meta.env.DEV;
   .mobile-panel a{padding:13px 15px;border-radius:13px;color:inherit;text-decoration:none;font-size:15px;font-weight:560;opacity:.7}
   .mobile-panel a.active{opacity:1;background:rgba(129,140,248,.14)}
 }
-@media(prefers-reduced-motion:reduce){.shell *{transition-duration:.01ms !important}}
+/* 自然过渡：统一缓动、渐隐渐显、边界融合 */
+.shell *{transition-timing-function:cubic-bezier(.22,1,.36,1)}
+.shell-main{animation:shellFade .45s cubic-bezier(.22,1,.36,1) both}
+@keyframes shellFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.header-inner{transition:box-shadow .35s cubic-bezier(.22,1,.36,1),background .35s}
+.mobile-panel{transition:max-height .38s cubic-bezier(.22,1,.36,1),opacity .3s ease,padding .38s cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){.shell *{transition-duration:.01ms !important;animation-duration:.01ms !important}}
 </style>

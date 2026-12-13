@@ -289,5 +289,9 @@ onMounted(async () => {
 .guest-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin-top:16px;border:0;border-radius:15px;background:transparent;color:inherit;font-size:14.5px;font-weight:560;opacity:.66;cursor:pointer;transition:all .22s}
 .guest-btn:hover:not(:disabled){opacity:1;background:rgba(129,140,248,.1)}
 @media(max-width:480px){.login-card{padding:32px 24px 26px;border-radius:24px}}
-@media(prefers-reduced-motion:reduce){.login-card,.submit-btn{transition:none}.spinner{animation-duration:1.6s}}
+.login-card{animation:cardIn .55s cubic-bezier(.22,1,.36,1) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.login-form{animation:formFade .35s ease both}
+@keyframes formFade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.login-card,.submit-btn{transition:none;animation:none}.spinner{animation-duration:1.6s}}
 </style>
