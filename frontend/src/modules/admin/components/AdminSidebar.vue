@@ -12,13 +12,7 @@
           <div class="relative w-full h-full flex items-center" :class="isCollapsed ? 'justify-center' : 'px-4'">
             <!-- 站点图标 - 单一元素，通过CSS控制位置 -->
             <div class="flex-shrink-0 w-8 h-8" :class="isCollapsed ? '' : 'mr-3'">
-              <img
-                :src="siteFaviconUrl || '/cloudpaste.svg'"
-                :alt="siteTitle"
-                class="w-8 h-8 object-contain"
-                :title="isCollapsed ? `${siteTitle} - ${userTypeText}` : siteTitle"
-                @error="handleImageError"
-              />
+              <span class="brand-mark-sm" aria-hidden="true"><i></i></span>
             </div>
 
             <!-- 标题信息 - 展开状态显示 -->
@@ -310,7 +304,7 @@
             <div class="flex items-center flex-1 min-w-0">
               <!-- 站点图标 -->
               <div class="flex-shrink-0 w-8 h-8 mr-3">
-                <img :src="siteFaviconUrl || '/cloudpaste.svg'" :alt="siteTitle" class="w-8 h-8 object-contain" @error="handleImageError" />
+                <span class="brand-mark-sm" aria-hidden="true"><i></i></span>
               </div>
 
               <!-- 标题信息 -->
@@ -657,4 +651,6 @@ const handleLogout = () => {
 .slide-leave-to {
   transform: translateX(-100%);
 }
+.brand-mark-sm{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#6366f1,#a855f7 55%,#e879f9);display:grid;place-items:center;box-shadow:0 8px 20px rgba(99,102,241,.4);flex-shrink:0}
+.brand-mark-sm i{width:15px;height:15px;border-radius:5px;background:rgba(255,255,255,.94);box-shadow:inset 0 0 0 4px rgba(99,102,241,.3)}
 </style>
