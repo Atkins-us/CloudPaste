@@ -647,4 +647,16 @@ textarea.bg-gray-800 {
   background-color: v-bind('props.darkMode ? "transparent" : ""') !important;
   background: v-bind('props.darkMode ? "transparent" : ""') !important;
 }
+
+/* Vditor 玻璃化：工具栏胶囊 + 编辑区融入主题 */
+.vditor-editor-wrapper{border-radius:24px;overflow:hidden;border:1px solid var(--cp-border);background:radial-gradient(100% 40% at 50% 0%,var(--cp-glow-a),transparent 62%),var(--cp-surface);backdrop-filter:blur(22px) saturate(1.5);box-shadow:var(--cp-elev-1)}
+:deep(.vditor){background:transparent !important;border:none !important;color:var(--cp-text)}
+:deep(.vditor-toolbar){background:color-mix(in srgb,var(--cp-glow-a) 26%,transparent) !important;border-bottom:1px solid var(--cp-border-soft) !important;padding:8px 10px !important;backdrop-filter:blur(16px)}
+:deep(.vditor-toolbar__item .vditor-tooltipped){border-radius:12px !important;background:var(--cp-track);border:1px solid var(--cp-border-soft);margin:2px;transition:background .25s var(--cp-ease),transform .25s var(--cp-ease)}
+:deep(.vditor-toolbar__item .vditor-tooltipped:hover){background:var(--cp-brand-grad);transform:translateY(-1px)}
+:deep(.vditor-toolbar__item svg){color:var(--cp-text)}
+:deep(.vditor-toolbar__item .vditor-tooltipped:hover svg){color:#fff}
+:deep(.vditor-content),:deep(.vditor-ir),:deep(.vditor-wysiwyg),:deep(.vditor-sv){background:transparent !important;color:var(--cp-text) !important}
+:deep(.vditor-reset){color:var(--cp-text) !important}
+:deep(.vditor-counter){background:transparent !important;color:var(--cp-text-2) !important}
 </style>

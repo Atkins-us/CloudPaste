@@ -301,7 +301,7 @@ body{padding-left:var(--cp-safe-l);padding-right:var(--cp-safe-r)}
 img,video,canvas,table{max-width:100%}
 table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
 button,a,input,select,textarea{touch-action:manipulation}
-@media(pointer:coarse){button,a[href],input,select,textarea{min-height:44px}.icon-btn{width:48px;height:48px}}
+@media(pointer:coarse){button,a[href],input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea{min-height:44px}.icon-btn{width:48px;height:48px}}
 @media(max-width:1100px){:root{--cp-shell-max:64rem}}
 @media(max-width:768px){
   :root{--cp-text-base:.95rem;--cp-space-5:18px;--cp-space-6:24px;--cp-radius-xl:26px;--cp-radius-lg:20px}
@@ -321,3 +321,10 @@ button,a,input,select,textarea{touch-action:manipulation}
   .shell-header{top:6px}
 }
 @media(min-width:1600px){:root{--cp-shell-max:96rem;--cp-text-base:1.05rem}}
+
+/* 复选框/单选：恢复正常尺寸（修复触控 min-height 拉成竖长胶囊） */
+input[type="checkbox"],input[type="radio"]{width:20px !important;height:20px !important;min-height:20px !important;min-width:20px;flex:none;accent-color:var(--cp-brand-2);border-radius:6px;cursor:pointer;vertical-align:middle}
+input[type="range"]{min-height:0}
+/* 文件列表行卡片化分隔 */
+.file-item{border:1px solid var(--cp-border-soft);border-radius:16px;background:var(--cp-surface);backdrop-filter:blur(14px) saturate(1.4);margin:6px 4px;transition:background .3s var(--cp-ease),transform .3s var(--cp-ease),box-shadow .3s var(--cp-ease)}
+.file-item:hover{box-shadow:var(--cp-elev-1)}

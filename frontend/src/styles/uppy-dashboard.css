@@ -1,3 +1,19 @@
+/* Uppy 主题玻璃化（token 驱动，深浅双主题） */
+.uppy-Dashboard-inner{border-radius:28px !important;border:2px dashed var(--cp-border) !important;color:var(--cp-text) !important;
+ background:radial-gradient(90% 60% at 50% 0%,var(--cp-glow-a),transparent 65%),var(--cp-surface) !important;
+ backdrop-filter:blur(22px) saturate(1.55);box-shadow:var(--cp-elev-1);transition:border-color .35s var(--cp-ease),box-shadow .35s var(--cp-ease) !important}
+.uppy-Dashboard-inner:hover,.uppy-Dashboard--isDragDropSupported .uppy-Dashboard-AddFiles{border-color:transparent !important}
+.uppy-Dashboard-inner:hover{box-shadow:var(--cp-elev-2),0 0 0 2px var(--cp-border)}
+.dark .uppy-Dashboard-inner{background:radial-gradient(90% 60% at 50% 0%,var(--cp-glow-a),transparent 65%),var(--cp-surface) !important;border-color:var(--cp-border) !important}
+.uppy-Dashboard-AddFiles,.dark .uppy-Dashboard-AddFiles{background:transparent !important;color:var(--cp-text) !important}
+.uppy-Dashboard-AddFiles-title,.dark .uppy-Dashboard-AddFiles-title{color:var(--cp-text) !important}
+.uppy-Dashboard-browse{color:var(--cp-brand-2) !important;font-weight:700}
+.uppy-DashboardTab{background:var(--cp-track) !important;border:1px solid var(--cp-border-soft) !important;border-radius:16px !important;color:var(--cp-text) !important;backdrop-filter:blur(14px)}
+.uppy-DashboardTab:hover{box-shadow:var(--cp-elev-1)}
+.uppy-Dashboard-file,.dark .uppy-Dashboard-file{background:var(--cp-surface) !important;border:1px solid var(--cp-border-soft) !important;border-radius:18px !important;color:var(--cp-text) !important;backdrop-filter:blur(14px)}
+.uppy-ProgressBar{background:var(--cp-brand-grad) !important}
+.uppy-StatusBar{background:transparent !important;color:var(--cp-text) !important}
+.uppy-c-btn-primary{background:var(--cp-brand-grad) !important;border:none !important;border-radius:999px !important;box-shadow:var(--cp-brand-shadow)}
 /* Uppy Dashboard共享样式 */
 
 .uppy-container {
