@@ -294,3 +294,30 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#a855f7;box-sh
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.5s;animation-timing-function:cubic-bezier(.22,1,.36,1)}
 .cp-morph-clone{position:fixed;z-index:180;margin:0;pointer-events:none;border-radius:var(--cp-radius-lg);overflow:hidden;box-shadow:var(--cp-elev-2);background:var(--cp-surface-solid);transition:left .58s var(--cp-ease),top .58s var(--cp-ease),width .58s var(--cp-ease),height .58s var(--cp-ease),opacity .58s var(--cp-ease),border-radius .58s var(--cp-ease)}
 @media(prefers-reduced-motion:reduce){.cp-skeleton::after{animation:none}.shell-view{animation:none}.cp-morph-clone{transition:none}}
+
+/* 全站响应式自适应：手机/平板/电脑、横竖屏、刘海安全区、触控目标 */
+:root{--cp-safe-t:env(safe-area-inset-top,0px);--cp-safe-b:env(safe-area-inset-bottom,0px);--cp-safe-l:env(safe-area-inset-left,0px);--cp-safe-r:env(safe-area-inset-right,0px)}
+body{padding-left:var(--cp-safe-l);padding-right:var(--cp-safe-r)}
+img,video,canvas,table{max-width:100%}
+table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+button,a,input,select,textarea{touch-action:manipulation}
+@media(pointer:coarse){button,a[href],input,select,textarea{min-height:44px}.icon-btn{width:48px;height:48px}}
+@media(max-width:1100px){:root{--cp-shell-max:64rem}}
+@media(max-width:768px){
+  :root{--cp-text-base:.95rem;--cp-space-5:18px;--cp-space-6:24px;--cp-radius-xl:26px;--cp-radius-lg:20px}
+  h1{font-size:clamp(1.7rem,7vw,2.4rem)}h2{font-size:clamp(1.3rem,5.5vw,1.8rem)}
+  .cp-route-skeleton{inset:auto 12px calc(14px + var(--cp-safe-b))}
+  input,select,textarea{font-size:16px}/* 防 iOS 聚焦缩放 */
+}
+@media(max-width:480px){
+  :root{--cp-text-base:.92rem;--cp-radius:14px}
+  .btn-primary,.btn-secondary{width:100%;justify-content:center}
+  .cp-curtain-title{font-size:clamp(30px,10vw,44px)}
+  .cp-splash-title{font-size:clamp(26px,8vw,36px)}
+}
+@media(orientation:landscape) and (max-height:500px){
+  .cp-splash-inner{gap:10px}.cp-splash-mark{width:56px;height:56px;border-radius:18px}
+  .cp-curtain-mark{width:44px;height:44px}.cp-curtain-title{font-size:34px}
+  .shell-header{top:6px}
+}
+@media(min-width:1600px){:root{--cp-shell-max:96rem;--cp-text-base:1.05rem}}

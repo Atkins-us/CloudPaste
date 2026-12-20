@@ -464,4 +464,12 @@ const isDev = import.meta.env.DEV;
 .fx-row{display:flex;align-items:center;justify-content:space-between;padding:9px 4px;font-size:14px;cursor:pointer}
 .fx-row input{width:20px;height:20px;accent-color:var(--cp-brand-2)}
 @media(max-width:760px){.fx-panel{position:fixed;right:12px;top:92px}}
+
+/* 响应式外壳：安全区/平板/手机断点 */
+.shell-header{padding-top:var(--cp-safe-t)}
+.shell-footer{padding-bottom:calc(22px + var(--cp-safe-b))}
+@media(max-width:1100px){.pill-nav a{padding:10px 16px}.brand-title{font-size:20px}}
+@media(max-width:768px){.header-inner{gap:8px}.header-actions{gap:2px}.icon-btn{width:44px;height:44px;border-radius:13px}.brand-title{font-size:18px;max-width:34vw;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:480px){.brand-title{display:none}.fx-panel{width:min(230px,calc(100vw - 24px))}}
+@media(orientation:landscape) and (max-height:500px){.header-inner{min-height:56px}.brand-mark{width:38px;height:38px}.shell-main{padding-top:16px}}
 </style>
