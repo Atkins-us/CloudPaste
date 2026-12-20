@@ -259,3 +259,32 @@ form{transition:all .4s cubic-bezier(.22,1,.36,1)}
 @media(prefers-reduced-motion:reduce){main>*,[role="dialog"]{animation:none}}
 
 /* v5 deploy retrigger */
+
+/* ===== v6 自审修复（2026-12-13 晚间，未推送） ===== */
+/* 1 开关规则误伤：[class*="switch"] 会命中 env-switcher / custom-mini-switcher 等切换器，
+   把它们压成 46x26 胶囊。只保留真正的 role=switch，切换器恢复自适应尺寸。 */
+[class*="switcher"],.env-switcher,.custom-mini-switcher{
+  width:auto !important;height:auto !important;min-height:0 !important;flex:none;
+}
+button[role="switch"]{width:46px !important;height:26px !important}
+/* 登录方式等整行按钮不被压窄、不截断 */
+form ~ div button,form button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+/* 2 背景晕染矩形硬边：晕染改挂 body 固定全屏层并以遮罩淡出，
+   壳层容器不再自带底色/描边/阴影形成内缩矩形。 */
+body{background-attachment:fixed !important}
+main,.shell-main,#app>div{background:transparent !important;border:none !important;box-shadow:none !important}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(900px 520px at 15% -10%,rgba(99,102,241,.16),transparent 60%),
+    radial-gradient(800px 480px at 90% 0%,rgba(232,121,249,.12),transparent 55%),
+    radial-gradient(700px 500px at 50% 110%,rgba(34,211,238,.10),transparent 60%);
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 78%,transparent 100%);
+          mask-image:linear-gradient(180deg,#000 0%,#000 78%,transparent 100%);
+}
+.dark body::before{
+  background:
+    radial-gradient(900px 520px at 15% -10%,rgba(99,102,241,.28),transparent 60%),
+    radial-gradient(800px 480px at 90% 0%,rgba(232,121,249,.16),transparent 55%),
+    radial-gradient(700px 500px at 50% 110%,rgba(34,211,238,.12),transparent 60%);
+}
