@@ -185,7 +185,7 @@
           </div>
 
           <!-- 文件/文件夹名称 -->
-          <div class="text-center truncate w-full text-xs sm:text-sm md:text-base" :class="darkMode ? 'text-gray-200' : 'text-gray-700'" :title="item.name">
+          <div class="text-center w-full text-xs sm:text-sm md:text-base file-grid-name" :class="darkMode ? 'text-gray-200' : 'text-gray-700'" :title="item.name">
             {{ item.name }}
           </div>
 
@@ -468,7 +468,9 @@ const setupLoadMoreObserver = async () => {
 
 // 是否启用虚拟滚动（文件数量超过阈值时启用）
 const shouldVirtualize = computed(() => {
-  return sortedItems.value && sortedItems.value.length > VIRTUAL_SCROLL_THRESHOLD;
+  // 手机端名称完整换行、行高不定，固定行高虚拟滚动会裁剪，停用
+  const isMobile = typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
+  return !isMobile && sortedItems.value && sortedItems.value.length > VIRTUAL_SCROLL_THRESHOLD;
 });
 
 // 更新 scrollMargin（容器距离文档顶部的绝对偏移量）
@@ -771,4 +773,6 @@ onMounted(() => {
 .hover\:bg-gray-200:hover{background:var(--cp-track)}
 .hover\:bg-gray-600:hover{background:rgba(255,255,255,.10)}
 .hover\:bg-gray-700:hover{background:rgba(255,255,255,.08)}
+
+.file-grid-name { overflow-wrap: anywhere; word-break: break-word; line-height: 1.35; }
 </style>

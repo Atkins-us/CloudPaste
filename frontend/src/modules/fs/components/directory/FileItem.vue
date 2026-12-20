@@ -594,4 +594,50 @@ const storageBackendBadgeTitle = computed(() => {
 .file-item__backend-badge--xet{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:99px;transition:all var(--cp-dur-fast) var(--cp-ease)}
 .bg-gray-700{background:rgba(255,255,255,.07);border-color:rgba(165,180,252,.14)}
 .border-gray-300{border-color:var(--cp-border-soft)}
+
+/* 手机端文件行：名称独占整行完整换行，操作按钮下移第二行，不再挤压名称 */
+@media (max-width: 639px) {
+  .file-item {
+    height: auto;
+    min-height: 64px;
+    padding: 10px 12px;
+    align-items: start;
+    row-gap: 2px;
+    column-gap: 10px;
+    grid-template-columns: 40px minmax(0, 1fr);
+    grid-template-areas: "icon info";
+  }
+  .file-item:has(.file-item__actions) {
+    grid-template-columns: 40px minmax(0, 1fr);
+    grid-template-areas: "icon info" "icon actions";
+  }
+  .file-item:has(.file-item__checkbox):not(:has(.file-item__actions)) {
+    grid-template-columns: auto 40px minmax(0, 1fr);
+    grid-template-areas: "check icon info";
+  }
+  .file-item:has(.file-item__checkbox):has(.file-item__actions) {
+    grid-template-columns: auto 40px minmax(0, 1fr);
+    grid-template-areas: "check icon info" "check icon actions";
+  }
+  .file-item__checkbox { grid-area: check; margin-top: 2px; }
+  .file-item__icon { grid-area: icon; width: 40px; height: 40px; padding: 8px; box-sizing: border-box; }
+  .file-item__info { grid-area: info; min-width: 0; padding-top: 2px; }
+  .file-item__name { align-items: flex-start; }
+  .file-item__name-text,
+  .file-item__name--ellipsis,
+  .file-item__name--scroll,
+  .file-item__name--wrap {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.35;
+  }
+  .file-item__name--scroll:hover::after { content: none; }
+  .file-item__size-mobile { white-space: nowrap; margin-top: 3px; }
+  .file-item__actions { grid-area: actions; min-width: 0; justify-self: end; }
+  .file-item__actions-inner { justify-content: flex-end; gap: 4px; }
+  .file-item__actions .file-item__action-btn { width: 36px; height: 36px; flex: none; }
+}
 </style>
