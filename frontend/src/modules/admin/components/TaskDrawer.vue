@@ -9,7 +9,7 @@
     >
       <div
         v-if="open"
-        class="fixed inset-0 bg-black/30 backdrop-blur-sm z-40"
+        class="cp-task-mask fixed inset-0"
         @click="$emit('close')"
       />
     </Transition>
@@ -25,7 +25,7 @@
       <div
         v-if="open"
         ref="drawerRef"
-        class="fixed bg-white dark:bg-gray-800 shadow-2xl z-50 flex flex-col"
+        class="cp-task-panel fixed flex flex-col"
         :class="[
           isMobile
             ? 'inset-x-0 bottom-0 h-[95vh] rounded-t-2xl'
@@ -356,3 +356,10 @@ const formatJSON = (obj) => {
   }
 }
 </script>
+
+<style scoped>
+.cp-task-mask{z-index:190;background:var(--cp-mask);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
+.cp-task-panel{z-index:200;color:var(--cp-text);background:radial-gradient(120% 36% at 100% 0%,var(--cp-glow-a),transparent 60%),var(--cp-popover-bg);backdrop-filter:blur(32px) saturate(1.6);-webkit-backdrop-filter:blur(32px) saturate(1.6);border:1px solid var(--cp-border);box-shadow:var(--cp-elev-2)}
+@media(min-width:768px){.cp-task-panel{margin:10px 10px 10px 0;border-radius:28px;overflow:hidden;height:calc(100% - 20px) !important}}
+@media(max-width:767px){.cp-task-panel{border-radius:28px 28px 0 0}}
+</style>

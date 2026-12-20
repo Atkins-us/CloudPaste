@@ -2,7 +2,7 @@
   <div>
     <!-- 桌面端侧边栏 - 为全局header留出空间，支持收缩 -->
     <div
-      class="hidden md:block fixed left-0 top-16 border-r shadow-md z-30 transition-all duration-300"
+      class="cp-admin-sidebar hidden md:block fixed left-0 top-16 z-30 transition-all duration-300"
       :class="[isCollapsed ? 'w-16' : 'w-64', 'h-[calc(100vh-4rem)]', darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200']"
     >
       <div class="flex flex-col h-full">
@@ -292,14 +292,14 @@
 
     <!-- 移动端侧边栏覆盖层 - 混合导航模式下的层级管理 -->
     <transition name="slide">
-      <div v-if="isMobileSidebarOpen" class="md:hidden fixed inset-0 z-[60] flex">
+      <div v-if="isMobileSidebarOpen" class="cp-drawer-wrap md:hidden fixed inset-0 flex">
         <!-- 侧边栏背景遮罩 -->
-        <div class="fixed inset-0 bg-gray-900 bg-opacity-50 transition-opacity" @click="$emit('close-mobile-sidebar')"></div>
+        <div class="cp-drawer-mask fixed inset-0" @click="$emit('close-mobile-sidebar')"></div>
 
         <!-- 侧边栏内容 -->
-        <div class="relative flex-1 flex flex-col w-full max-w-xs shadow-xl transform transition-transform ease-in-out duration-300" :class="darkMode ? 'bg-gray-800' : 'bg-white'">
+        <div class="cp-drawer-panel relative flex-1 flex flex-col w-full max-w-xs">
           <!-- 移动端侧边栏Logo + 标题和关闭按钮 -->
-          <div class="flex items-center justify-between p-3 h-14 border-b" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
+          <div class="cp-drawer-head flex items-center justify-between p-3">
             <!-- Logo + 标题 -->
             <div class="flex items-center flex-1 min-w-0">
               <!-- 站点图标 -->
@@ -329,7 +329,7 @@
 
           <!-- 移动端菜单内容 -->
           <div class="flex-1 overflow-y-auto pt-4">
-            <nav class="px-4 space-y-2">
+            <nav class="cp-drawer-nav px-4 space-y-2">
               <!-- 这里复制桌面端的菜单结构，但使用移动端样式 -->
               <template v-for="item in visibleMenuItems">
                 <!-- 普通菜单项 -->
@@ -639,18 +639,12 @@ const handleLogout = () => {
 </script>
 
 <style scoped>
-.slide-enter-active,
-.slide-leave-active {
-  transition: all 0.3s var(--cp-ease);
-}
-
-.slide-enter-from {
-  transform: translateX(-100%);
-}
-
-.slide-leave-to {
-  transform: translateX(-100%);
-}
+.slide-enter-active,.slide-leave-active{transition:opacity .45s var(--cp-ease)}
+.slide-enter-active .cp-drawer-panel{transition:transform .55s var(--cp-ease)}
+.slide-leave-active .cp-drawer-panel{transition:transform .4s var(--cp-ease)}
+.slide-enter-from,.slide-leave-to{opacity:0}
+.slide-enter-from .cp-drawer-panel,.slide-leave-to .cp-drawer-panel{transform:translateX(-104%)}
+@media(prefers-reduced-motion:reduce){.slide-enter-active,.slide-leave-active,.slide-enter-active .cp-drawer-panel,.slide-leave-active .cp-drawer-panel{transition:none}}
 .brand-mark-sm{width:34px;height:34px;border-radius:11px;background:var(--cp-brand-grad);display:grid;place-items:center;box-shadow:0 8px 20px rgba(99,102,241,.4);flex-shrink:0}
 .brand-mark-sm i{width:15px;height:15px;border-radius:5px;background:rgba(255,255,255,.94);box-shadow:inset 0 0 0 4px rgba(99,102,241,.3)}
 
@@ -687,4 +681,19 @@ const handleLogout = () => {
 .duration-200{transition-duration:var(--cp-dur-fast)}
 .duration-300{transition-duration:var(--cp-dur)}
 .focus\:ring-2:focus{box-shadow:var(--cp-ring)}
+
+/* 管理抽屉/侧栏：玻璃拟态 + 光晕渐变 + 边界过渡色（深浅双主题 token 驱动） */
+.cp-drawer-wrap{z-index:200}
+.cp-drawer-mask{background:var(--cp-mask);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
+.cp-drawer-panel{margin:10px 0 10px 10px;border-radius:28px;overflow:hidden;color:var(--cp-text);
+ background:radial-gradient(120% 42% at 0% 0%,var(--cp-glow-a),transparent 62%),radial-gradient(100% 36% at 100% 12%,var(--cp-glow-b),transparent 60%),var(--cp-popover-bg);
+ backdrop-filter:blur(32px) saturate(1.6);-webkit-backdrop-filter:blur(32px) saturate(1.6);
+ border:1px solid var(--cp-border);box-shadow:var(--cp-elev-2),inset 0 1px 0 rgba(255,255,255,.35)}
+.cp-drawer-head{border-bottom:1px solid var(--cp-border-soft);background:linear-gradient(180deg,color-mix(in srgb,var(--cp-glow-a) 34%,transparent),transparent)}
+.cp-drawer-nav a{border-radius:16px !important;transition:background .3s var(--cp-ease),color .3s var(--cp-ease),transform .3s var(--cp-ease)}
+.cp-drawer-nav a:active{transform:scale(.985)}
+.cp-drawer-nav a>svg,.cp-drawer-nav a>div>svg{box-sizing:content-box;width:20px;height:20px;padding:7px;border-radius:12px;background:var(--cp-track);border:1px solid var(--cp-border-soft);color:var(--cp-brand-2);transition:background .3s var(--cp-ease),color .3s var(--cp-ease)}
+.cp-drawer-nav a.router-link-exact-active{background:var(--cp-brand-grad) !important;color:#fff !important;box-shadow:var(--cp-brand-shadow)}
+.cp-drawer-nav a.router-link-exact-active>svg{background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.35);color:#fff}
+.cp-admin-sidebar{background:radial-gradient(120% 40% at 0% 0%,var(--cp-glow-a),transparent 60%),var(--cp-popover-bg);backdrop-filter:blur(28px) saturate(1.55);-webkit-backdrop-filter:blur(28px) saturate(1.55);border-right:1px solid var(--cp-border);box-shadow:var(--cp-elev-1)}
 </style>
