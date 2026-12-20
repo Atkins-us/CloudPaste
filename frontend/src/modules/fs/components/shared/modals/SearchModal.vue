@@ -1,7 +1,7 @@
 <template>
-  <div v-if="isOpen" class="fixed inset-0 z-[60] overflow-auto bg-black bg-opacity-50 flex items-center justify-center p-2 sm:p-4 pt-20 sm:pt-4">
+  <div v-if="isOpen" class="fixed inset-0 z-[160] overflow-auto bg-black bg-opacity-50 flex items-center justify-center p-2 sm:p-4 pt-20 sm:pt-4">
     <div
-      class="relative w-full max-w-sm sm:max-w-2xl lg:max-w-3xl min-h-[300px] rounded-lg shadow-xl flex flex-col transition-all duration-300"
+      class="relative w-full max-w-sm sm:max-w-2xl lg:max-w-3xl rounded-lg shadow-xl flex flex-col transition-all duration-300"
       :class="[darkMode ? 'bg-gray-800' : 'bg-white', modalHeight]"
     >
       <!-- 标题栏 -->
@@ -210,7 +210,7 @@ const searchInputRef = ref(null);
 const modalHeight = computed(() => {
   // 如果有搜索结果或正在搜索，使用正常高度
   if (hasSearchResults.value || isSearching.value || (hasPerformedSearch.value && searchStats.value.total > 0)) {
-    return "h-[75vh] sm:h-[70vh]";
+    return "max-h-[82dvh] sm:max-h-[78vh]";
   }
   // 未搜索时使用较小高度
   return "h-auto max-h-[60vh]";

@@ -335,3 +335,11 @@ html[data-cp-perf="lite"] .glass,html[data-cp-perf="lite"] [class*="glass-card"]
 html[data-cp-perf="lite"] *{animation-duration:.34s!important}
 html[data-cp-perf="lite"] .cp-skeleton{animation-duration:1.6s!important}
 @media(hover:none){html[data-cp-perf="lite"] *:hover{transform:none!important}}
+
+
+/* 全站浮层统一（自审）：遮罩盖顶栏、面板玻璃、高度按内容、悬浮按钮低于遮罩 */
+.fixed.inset-0.z-\[160\],.fixed.inset-0.z-\[170\]{background:var(--cp-mask) !important;backdrop-filter:blur(16px) saturate(1.45);-webkit-backdrop-filter:blur(16px) saturate(1.45);border:none !important}
+.fixed.inset-0.z-\[160\]>div.relative,.fixed.inset-0.z-\[170\]>div.relative{border-radius:28px !important;background:radial-gradient(110% 50% at 50% -8%,var(--cp-glow-a),transparent 62%),var(--cp-popover-bg) !important;border:1px solid var(--cp-border) !important;box-shadow:var(--cp-elev-2) !important;color:var(--cp-text);max-height:92dvh;backdrop-filter:blur(28px) saturate(1.6);-webkit-backdrop-filter:blur(28px) saturate(1.6)}
+@media(max-width:640px){.fixed.inset-0.z-\[160\],.fixed.inset-0.z-\[170\]{align-items:flex-end !important;padding:0 !important}.fixed.inset-0.z-\[160\]>div.relative,.fixed.inset-0.z-\[170\]>div.relative{border-radius:28px 28px 0 0 !important;width:100% !important;max-width:100% !important}}
+.mx-context-menu,.context-menu,.lang-menu{z-index:180 !important}
+select{color-scheme:light dark}

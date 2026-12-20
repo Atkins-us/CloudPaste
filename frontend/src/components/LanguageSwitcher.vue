@@ -21,7 +21,7 @@
     <div
       v-show="showLanguageMenu"
       class="lang-menu absolute right-0 top-full mt-3 py-1.5 w-44 max-w-[calc(100vw-24px)] rounded-2xl shadow-2xl z-[140] overflow-hidden"
-      :class="darkMode ? 'bg-gray-900/95 border border-white/10' : 'bg-white/95 border border-gray-200/80'"
+      :class="darkMode ? 'lang-menu-glass' : 'lang-menu-glass'"
     >
       <a
         href="#"

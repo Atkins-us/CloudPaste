@@ -4,7 +4,7 @@
     <Transition name="modal-fade">
       <div
         v-if="isOpen"
-        class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto"
+        class="fixed inset-0 z-[160] flex items-center justify-center overflow-y-auto"
         @click.self="closeModal"
       >
         <!-- 背景遮罩 -->

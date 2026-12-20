@@ -247,7 +247,7 @@ const getEditorConfig = () => {
   ];
 
   return {
-    height: props.miniMode ? 250 : 600,
+    height: props.miniMode ? 220 : Math.min(520, Math.round(window.innerHeight*0.62)),
     minHeight: props.miniMode ? 200 : 400,
     width: "100%",
     mode: defaultMode, // 保持原有的响应式模式逻辑
@@ -615,7 +615,7 @@ defineExpose({
 /* 纯文本编辑器样式 */
 textarea {
   resize: vertical;
-  min-height: 400px;
+  min-height: 220px;
   font-family: Consolas, Monaco, "Andale Mono", "Ubuntu Mono", monospace;
   line-height: 1.6;
   tab-size: 4;

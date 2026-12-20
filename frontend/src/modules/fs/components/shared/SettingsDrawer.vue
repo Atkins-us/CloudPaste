@@ -5,7 +5,7 @@
     <Transition name="fade">
       <div
         v-if="isOpen"
-        class="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm"
+        class="fixed inset-0 z-[160] bg-black/40 backdrop-blur-sm"
         @click="handleClose"
       />
     </Transition>
@@ -14,7 +14,7 @@
     <Transition name="slide-right">
       <div
         v-if="isOpen"
-        class="fixed top-0 right-0 z-[61] h-full w-80 max-w-[90vw] overflow-y-auto shadow-token-4"
+        class="cp-settings-panel fixed top-0 right-0 z-[161] h-full w-80 max-w-[92vw] overflow-y-auto"
         :class="darkMode ? 'bg-gray-800' : 'bg-white'"
         @click.stop
       >
@@ -414,4 +414,5 @@ function handleClose() {
 .hover\:bg-gray-600:hover{background:rgba(255,255,255,.10)}
 .hover\:bg-gray-700:hover{background:rgba(255,255,255,.08)}
 .bg-black{background:var(--cp-mask);backdrop-filter:blur(10px) saturate(1.3)}
+.cp-settings-panel{background:radial-gradient(120% 36% at 100% 0%,var(--cp-glow-a),transparent 60%),var(--cp-popover-bg) !important;color:var(--cp-text);border-left:1px solid var(--cp-border);border-radius:28px 0 0 28px;box-shadow:var(--cp-elev-2);backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6)}
 </style>

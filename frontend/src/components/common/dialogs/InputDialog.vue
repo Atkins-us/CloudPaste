@@ -1,7 +1,7 @@
 <template>
   <!-- 基于 ConfirmDialog 设计的输入对话框组件，支持 modal 和 inline 两种模式 -->
   <!-- Modal 模式 -->
-  <div v-if="isOpen && !inline" class="fixed inset-0 z-[70] overflow-auto bg-black bg-opacity-50 flex items-center justify-center" @click="handleBackdropClick">
+  <div v-if="isOpen && !inline" class="fixed inset-0 z-[170] overflow-auto bg-black bg-opacity-50 flex items-center justify-center" @click="handleBackdropClick">
     <div class="relative w-full max-w-md p-6 rounded-lg shadow-xl" :class="darkMode ? 'bg-gray-800' : 'bg-white'" @click.stop>
       <!-- 标题和描述 -->
       <div class="mb-4">

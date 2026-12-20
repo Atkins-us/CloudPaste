@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="isOpen" class="fixed inset-0 z-[70] overflow-auto bg-black bg-opacity-50 flex items-center justify-center p-4" @click="handleBackdropClick">
+    <div v-if="isOpen" class="fixed inset-0 z-[170] overflow-auto bg-black bg-opacity-50 flex items-center justify-center p-4" @click="handleBackdropClick">
       <div class="relative w-full max-w-2xl rounded-lg shadow-xl" :class="darkMode ? 'bg-gray-800' : 'bg-white'" @click.stop>
         <!-- 标题栏 -->
         <div class="px-6 py-4 border-b" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">

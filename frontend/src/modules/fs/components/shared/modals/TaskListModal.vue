@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isOpen"
-    class="fixed inset-0 z-[60] overflow-hidden bg-black bg-opacity-50 flex items-center justify-center p-2 sm:p-4"
+    class="fixed inset-0 z-[160] overflow-hidden bg-black bg-opacity-50 flex items-center justify-center p-2 sm:p-4"
     @click.self="close"
     @keydown.esc="close"
   >

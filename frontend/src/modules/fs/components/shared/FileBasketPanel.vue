@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="isOpen" class="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div v-if="isOpen" class="fixed inset-0 z-[160] flex items-center justify-center p-4">
       <div class="absolute inset-0 bg-black/20 backdrop-blur-[1px]" @click="close"></div>
 
       <!-- 面板本体 -->
@@ -359,3 +359,4 @@ onUnmounted(() => {
 .hover\:bg-blue-700:hover{filter:brightness(1.06)}
 .bg-black{background:var(--cp-mask);backdrop-filter:blur(10px) saturate(1.3)}
 </style>
+

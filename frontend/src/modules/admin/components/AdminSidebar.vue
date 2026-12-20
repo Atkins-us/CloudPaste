@@ -684,8 +684,8 @@ const handleLogout = () => {
 
 /* 管理抽屉/侧栏：玻璃拟态 + 光晕渐变 + 边界过渡色（深浅双主题 token 驱动） */
 .cp-drawer-wrap{z-index:200}
-.cp-drawer-mask{background:var(--cp-mask);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
-.cp-drawer-panel{margin:10px 0 10px 10px;border-radius:28px;overflow:hidden;color:var(--cp-text);
+.cp-drawer-mask{border:none;background:var(--cp-mask);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
+.cp-drawer-panel{margin:0;border-radius:0 28px 28px 0;height:100dvh;overflow:hidden;color:var(--cp-text);
  background:radial-gradient(120% 42% at 0% 0%,var(--cp-glow-a),transparent 62%),radial-gradient(100% 36% at 100% 12%,var(--cp-glow-b),transparent 60%),var(--cp-popover-bg);
  backdrop-filter:blur(32px) saturate(1.6);-webkit-backdrop-filter:blur(32px) saturate(1.6);
  border:1px solid var(--cp-border);box-shadow:var(--cp-elev-2),inset 0 1px 0 rgba(255,255,255,.35)}
@@ -697,3 +697,4 @@ const handleLogout = () => {
 .cp-drawer-nav a.router-link-exact-active>svg{background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.35);color:#fff}
 .cp-admin-sidebar{background:radial-gradient(120% 40% at 0% 0%,var(--cp-glow-a),transparent 60%),var(--cp-popover-bg);backdrop-filter:blur(28px) saturate(1.55);-webkit-backdrop-filter:blur(28px) saturate(1.55);border-right:1px solid var(--cp-border);box-shadow:var(--cp-elev-1)}
 </style>
+

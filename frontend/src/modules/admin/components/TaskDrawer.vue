@@ -28,7 +28,7 @@
         class="cp-task-panel fixed flex flex-col"
         :class="[
           isMobile
-            ? 'inset-x-0 bottom-0 h-[95vh] rounded-t-2xl'
+            ? 'inset-x-0 bottom-0 max-h-[92dvh] rounded-t-2xl'
             : 'right-0 top-0 h-full w-[480px] lg:w-[540px]'
         ]"
         :style="drawerStyle"
@@ -363,3 +363,4 @@ const formatJSON = (obj) => {
 @media(min-width:768px){.cp-task-panel{margin:10px 10px 10px 0;border-radius:28px;overflow:hidden;height:calc(100% - 20px) !important}}
 @media(max-width:767px){.cp-task-panel{border-radius:28px 28px 0 0}}
 </style>
+
