@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed } from "vue";
+import { ref, onMounted, computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useEventListener } from "@vueuse/core";
 import EnvSwitcher from "./components/EnvSwitcher.vue";
@@ -64,6 +64,21 @@ const openAnnouncement = () => {
 // 过渡状态，用于页面切换动画
 const transitioning = ref(false);
 
+// 首屏加载幕 + 路由功能遮罩过场（纯视觉层，不阻塞功能）
+const splashPhase = ref("show"); // show -> fade -> gone
+const curtainPhase = ref("idle"); // idle -> in -> out
+const curtainTitleKey = ref("nav.home");
+let curtainTimer = null;
+const pageTitleKeys = { home: "nav.home", upload: "nav.upload", "mount-explorer": "nav.mountExplorer", admin: "nav.admin" };
+watch(() => route.fullPath, (to, from) => {
+  if (!from || splashPhase.value !== "gone") return;
+  curtainTitleKey.value = pageTitleKeys[activePage.value] || "app.title";
+  curtainPhase.value = "in";
+  clearTimeout(curtainTimer);
+  curtainTimer = setTimeout(() => { curtainPhase.value = "out"; }, 620);
+  setTimeout(() => { if (curtainPhase.value === "out") curtainPhase.value = "idle"; }, 1350);
+});
+
 // 移动端菜单状态
 const isMobileMenuOpen = ref(false);
 
@@ -114,6 +129,18 @@ const isDev = import.meta.env.DEV;
 
   // 组件挂载时初始化
   onMounted(() => {
+    // 加载幕：等页面资源就绪且至少展示 900ms 后缓慢淡出
+    const startedAt = Date.now();
+    const dismissSplash = () => {
+      const wait = Math.max(0, 900 - (Date.now() - startedAt));
+      setTimeout(() => {
+        splashPhase.value = "fade";
+        setTimeout(() => { splashPhase.value = "gone"; }, 780);
+      }, wait);
+    };
+    if (document.readyState === "complete") dismissSplash();
+    else window.addEventListener("load", dismissSplash, { once: true });
+    setTimeout(() => { if (splashPhase.value === "show") dismissSplash(); }, 3500);
     // 在开发环境中始终显示环境切换器
     if (isDev) {
       showEnvSwitcher.value = true;
@@ -141,6 +168,22 @@ const isDev = import.meta.env.DEV;
 <template>
   <div class="shell" :class="{ dark: isDarkMode }">
     <div class="shell-aurora" aria-hidden="true"><i class="s-orb s-orb-a"></i><i class="s-orb s-orb-b"></i></div>
+
+    <div v-if="splashPhase !== 'gone'" class="cp-splash" :class="{ fading: splashPhase === 'fade' }" aria-hidden="true">
+      <div class="cp-splash-inner">
+        <span class="cp-splash-mark"><i></i></span>
+        <span class="cp-splash-title">{{ siteConfigStore.siteTitle || $t("app.title") }}</span>
+        <span class="cp-splash-bar"><i></i></span>
+      </div>
+    </div>
+
+    <div v-if="curtainPhase !== 'idle'" class="cp-curtain" :class="curtainPhase" aria-hidden="true">
+      <div class="cp-curtain-inner">
+        <span class="cp-curtain-mark"><i></i></span>
+        <span class="cp-curtain-title">{{ $t(curtainTitleKey) }}</span>
+        <span class="cp-curtain-line"></span>
+      </div>
+    </div>
 
     <header class="shell-header">
       <div class="header-inner">
@@ -262,4 +305,32 @@ const isDev = import.meta.env.DEV;
   .mobile-panel a.active{opacity:1;color:#fff;background:var(--cp-brand-grad);box-shadow:var(--cp-brand-shadow)}
 }
 @media(prefers-reduced-motion:reduce){.shell *{transition-duration:.01ms;animation-duration:.01ms}}
+
+/* 首屏加载幕 */
+.cp-splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--cp-bg);transition:opacity .78s var(--cp-ease),visibility .78s}
+.cp-splash::before{content:"";position:absolute;inset:0;background:radial-gradient(720px 460px at 22% 18%,var(--cp-glow-a),transparent 62%),radial-gradient(640px 420px at 82% 82%,var(--cp-glow-b),transparent 60%);-webkit-mask-image:radial-gradient(120% 120% at 50% 50%,#000 55%,transparent 100%);mask-image:radial-gradient(120% 120% at 50% 50%,#000 55%,transparent 100%)}
+.cp-splash.fading{opacity:0;visibility:hidden;pointer-events:none}
+.cp-splash-inner{position:relative;display:flex;flex-direction:column;align-items:center;gap:20px;animation:cp-splash-in .7s var(--cp-ease) both;transition:transform .78s var(--cp-ease),opacity .78s var(--cp-ease)}
+.cp-splash.fading .cp-splash-inner{transform:translateY(-14px) scale(.97);opacity:0}
+.cp-splash-mark{width:88px;height:88px;border-radius:28px;background:var(--cp-brand-grad);display:grid;place-items:center;box-shadow:0 24px 60px rgba(99,102,241,.45);animation:cp-splash-pulse 1.8s var(--cp-ease) infinite}
+.cp-splash-mark i{width:38px;height:38px;border-radius:13px;background:rgba(255,255,255,.95);box-shadow:inset 0 0 0 9px rgba(99,102,241,.3)}
+.cp-splash-title{font-size:clamp(30px,6vw,42px);font-weight:800;letter-spacing:-.03em;background:var(--cp-grad-text,var(--cp-brand-grad));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cp-splash-bar{width:168px;height:5px;border-radius:99px;background:var(--cp-track);overflow:hidden}
+.cp-splash-bar i{display:block;height:100%;width:42%;border-radius:99px;background:var(--cp-brand-grad);animation:cp-splash-slide 1.15s var(--cp-ease) infinite}
+@keyframes cp-splash-in{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes cp-splash-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.055)}}
+@keyframes cp-splash-slide{0%{transform:translateX(-110%)}100%{transform:translateX(410%)}}
+/* 路由功能遮罩过场（pointer-events:none，不阻塞操作） */
+.cp-curtain{position:fixed;inset:0;z-index:190;display:grid;place-items:center;pointer-events:none;background:linear-gradient(160deg,color-mix(in srgb,var(--cp-bg) 88%,transparent),color-mix(in srgb,var(--cp-glow-a) 55%,var(--cp-bg)) 55%,color-mix(in srgb,var(--cp-glow-b) 45%,var(--cp-bg)));backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);clip-path:circle(0% at 50% 42%);transition:clip-path .62s var(--cp-ease),opacity .68s var(--cp-ease)}
+.cp-curtain.in{clip-path:circle(135% at 50% 42%);opacity:1}
+.cp-curtain.out{clip-path:circle(135% at 50% 42%);opacity:0}
+.cp-curtain-inner{display:flex;flex-direction:column;align-items:center;gap:16px;opacity:0;transform:translateY(22px) scale(.96);transition:opacity .5s var(--cp-ease) .12s,transform .55s var(--cp-ease) .12s}
+.cp-curtain.in .cp-curtain-inner{opacity:1;transform:none}
+.cp-curtain.out .cp-curtain-inner{opacity:0;transform:translateY(-16px) scale(.98);transition-delay:0s}
+.cp-curtain-mark{width:64px;height:64px;border-radius:21px;background:var(--cp-brand-grad);display:grid;place-items:center;box-shadow:0 18px 44px rgba(99,102,241,.42)}
+.cp-curtain-mark i{width:27px;height:27px;border-radius:9px;background:rgba(255,255,255,.95);box-shadow:inset 0 0 0 6px rgba(99,102,241,.3)}
+.cp-curtain-title{font-size:clamp(34px,7vw,56px);font-weight:800;letter-spacing:-.035em;line-height:1.05;text-align:center;padding:0 20px;background:var(--cp-grad-text,var(--cp-brand-grad));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cp-curtain-line{width:120px;height:4px;border-radius:99px;background:var(--cp-brand-grad);transform:scaleX(0);transition:transform .55s var(--cp-ease) .22s}
+.cp-curtain.in .cp-curtain-line{transform:scaleX(1)}
+@media(prefers-reduced-motion:reduce){.cp-splash,.cp-curtain,.cp-splash-inner,.cp-curtain-inner{transition-duration:.01ms;animation:none}.cp-splash-mark,.cp-splash-bar i{animation:none}}
 </style>
