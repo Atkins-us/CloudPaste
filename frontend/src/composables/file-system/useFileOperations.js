@@ -52,6 +52,10 @@ export function useFileOperations() {
       // 大文件分段下载（>80MB）：避开 Workers 免费档单请求 CPU 上限
       if (Number(item.size) > 80 * 1024 * 1024 && /^\/telegram/.test(item.path || "")) {
         window.open("https://tg-transfer.20252023.xyz/export-page?name=" + encodeURIComponent(item.name), "_blank");
+      } else if (Number(item.size) > 80 * 1024 * 1024 && /^\/(googledrive[^/]*)/.test(item.path || "")) {
+        const mount = (item.path || "").split("/")[1];
+        window.open("https://tg-transfer.20252023.xyz/export-page?name=" + encodeURIComponent(item.name)
+          + "&src=drive&mount=" + encodeURIComponent(mount) + "&size=" + Number(item.size), "_blank");
       } else if (Number(item.size) > 80 * 1024 * 1024) {
         const segUrl = item.downloadUrl || await fsService.getFileLink(item.path, null, true);
         const bar = document.createElement("div");
