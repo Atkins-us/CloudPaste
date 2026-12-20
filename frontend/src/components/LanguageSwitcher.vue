@@ -20,7 +20,7 @@
     <!-- 语言选择下拉菜单 -->
     <div
       v-show="showLanguageMenu"
-      class="absolute right-0 top-full mt-3 py-1.5 w-44 rounded-2xl shadow-2xl z-[100] overflow-hidden backdrop-blur-xl"
+      class="lang-menu absolute right-0 top-full mt-3 py-1.5 w-44 max-w-[calc(100vw-24px)] rounded-2xl shadow-2xl z-[140] overflow-hidden"
       :class="darkMode ? 'bg-gray-900/95 border border-white/10' : 'bg-white/95 border border-gray-200/80'"
     >
       <a
@@ -98,3 +98,7 @@ onClickOutside(buttonRef, () => {
   showLanguageMenu.value = false;
 });
 </script>
+
+<style scoped>
+.lang-menu{background:var(--cp-popover-bg);border:1px solid var(--cp-border);backdrop-filter:blur(32px) saturate(1.7);-webkit-backdrop-filter:blur(32px) saturate(1.7);box-shadow:var(--cp-elev-2)}
+</style>

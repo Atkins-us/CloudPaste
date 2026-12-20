@@ -406,7 +406,7 @@ const isDev = import.meta.env.DEV;
   .shell-main.with-pad{padding-bottom:40px}
   .shell-footer{padding:0 12px 16px}
   .footer-inner{padding:24px 18px;border-radius:var(--cp-radius-lg)}
-  .mobile-panel{position:absolute;left:12px;right:12px;top:calc(100% + 10px);z-index:80;display:grid;gap:4px;margin:0;padding:0 10px;border-radius:24px;background:var(--cp-surface-solid);border:1px solid transparent;backdrop-filter:blur(28px) saturate(1.6);box-shadow:var(--cp-elev-2);max-height:0;overflow:hidden;opacity:0;visibility:hidden;transform:translateY(-8px) scale(.99);pointer-events:none;transition:max-height .48s var(--cp-ease),opacity .36s var(--cp-ease),padding .48s var(--cp-ease),transform .48s var(--cp-ease),visibility .48s}
+  .mobile-panel{position:absolute;left:12px;right:12px;top:calc(100% + 10px);z-index:130;display:grid;gap:4px;margin:0;padding:0 10px;border-radius:24px;background:var(--cp-popover-bg);border:1px solid transparent;backdrop-filter:blur(32px) saturate(1.7);-webkit-backdrop-filter:blur(32px) saturate(1.7);box-shadow:var(--cp-elev-2);max-height:0;overflow:hidden;opacity:0;visibility:hidden;transform:translateY(-8px) scale(.99);pointer-events:none;transition:max-height .48s var(--cp-ease),opacity .36s var(--cp-ease),padding .48s var(--cp-ease),transform .48s var(--cp-ease),visibility .48s}
   .mobile-panel.open{max-height:360px;opacity:1;visibility:visible;transform:none;pointer-events:auto;padding:10px;border-color:var(--cp-border)}
   .mobile-panel a{padding:16px 18px;border-radius:16px;color:inherit;text-decoration:none;font-size:16px;font-weight:620;opacity:.72;transition:opacity var(--cp-dur-fast) var(--cp-ease),background var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease)}
   .mobile-panel a.active{opacity:1;color:#fff;background:var(--cp-brand-grad);box-shadow:var(--cp-brand-shadow)}
@@ -449,11 +449,13 @@ const isDev = import.meta.env.DEV;
 
 /* WebGL 极光层（加载幕/首页透出，静态图为降级） */
 .cp-gl{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.75;-webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent 96%);mask-image:linear-gradient(to bottom,#000 55%,transparent 96%)}
-.cp-splash{z-index:200}.shell-header,.shell-main,.shell-footer{position:relative;z-index:1}
+.cp-splash{z-index:200}.shell-main,.shell-footer{position:relative;z-index:1}
+/* 顶栏及其浮层（主题面板/语言下拉/移动导航）必须高于主内容，避免被后绘的 main 盖住穿透 */
+.shell-header{position:sticky;z-index:120}
 /* 主题/效果面板 */
 .fx-wrap{position:relative}
 .fx-dots{display:flex;gap:3px}.fx-dots i{width:8px;height:8px;border-radius:50%;background:var(--cp-brand-1)}.fx-dots i:nth-child(2){background:var(--cp-brand-2)}.fx-dots i:nth-child(3){background:var(--cp-brand-3)}
-.fx-panel{position:absolute;right:0;top:calc(100% + 12px);z-index:90;width:230px;padding:14px;border-radius:22px;background:var(--cp-surface-solid);border:1px solid var(--cp-border);backdrop-filter:blur(26px) saturate(1.6);box-shadow:var(--cp-elev-2);animation:cp-content-in .38s var(--cp-ease) both}
+.fx-panel{position:absolute;right:0;top:calc(100% + 12px);z-index:140;width:min(260px,calc(100vw - 24px));padding:14px;border-radius:22px;background:var(--cp-popover-bg);border:1px solid var(--cp-border);backdrop-filter:blur(32px) saturate(1.7);-webkit-backdrop-filter:blur(32px) saturate(1.7);box-shadow:var(--cp-elev-2),0 24px 64px rgba(67,56,202,.28);animation:cp-content-in .38s var(--cp-ease) both}
 .fx-themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
 .fx-theme{display:grid;justify-items:center;gap:6px;padding:10px 4px;border-radius:16px;border:1px solid var(--cp-border-soft);background:var(--cp-track);color:inherit;font-size:13px;cursor:pointer;transition:transform var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease)}
 .fx-theme:hover{transform:translateY(-2px)}.fx-theme.active{border-color:var(--cp-brand-2);box-shadow:var(--cp-ring)}
@@ -463,7 +465,7 @@ const isDev = import.meta.env.DEV;
 .fx-swatch[data-theme="mist"]{background:linear-gradient(135deg,#475569,#94a3b8,#e7e5e4)}
 .fx-row{display:flex;align-items:center;justify-content:space-between;padding:9px 4px;font-size:14px;cursor:pointer}
 .fx-row input{width:20px;height:20px;accent-color:var(--cp-brand-2)}
-@media(max-width:760px){.fx-panel{position:fixed;right:12px;top:92px}}
+@media(max-width:760px){.fx-panel{position:fixed;right:12px;left:auto;top:calc(92px + var(--cp-safe-t,0px));max-width:calc(100vw - 24px)}}
 
 /* 响应式外壳：安全区/平板/手机断点 */
 .shell-header{padding-top:var(--cp-safe-t)}

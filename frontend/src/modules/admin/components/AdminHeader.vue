@@ -1,6 +1,6 @@
 <template>
   <!-- 移动端顶部栏 - 混合导航模式下位于全局header下方 -->
-  <div class="md:hidden sticky top-16 left-0 right-0 z-40 border-b px-4 py-3 flex items-center" :class="darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'">
+  <div class="admin-mobile-header md:hidden sticky top-16 left-0 right-0 z-40 px-4 py-3 flex items-center" :class="darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'">
     <button
       type="button"
       @click="$emit('toggle-mobile-sidebar')"
@@ -68,8 +68,8 @@ const currentPageTitle = computed(() => {
 /* 组件特定样式 */
 
 /* 阶段4：设计 token 统一（玻璃/过渡色/缓动/圆角） */
-.bg-white{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
-.bg-gray-800{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.admin-mobile-header{margin:10px 12px 2px;border-radius:20px;border:1px solid var(--cp-border);background:var(--cp-popover-bg);backdrop-filter:blur(28px) saturate(1.65);-webkit-backdrop-filter:blur(28px) saturate(1.65);box-shadow:var(--cp-elev-1),inset 0 1px 0 rgba(255,255,255,.25)}
+.bg-white,.bg-gray-800{background:transparent}
 .border-gray-200{border-color:var(--cp-border)}
 .border-gray-700{border-color:var(--cp-border)}
 .text-gray-900{color:var(--cp-text)}

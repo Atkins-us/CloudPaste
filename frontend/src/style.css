@@ -177,7 +177,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#a855f7;box-sh
 .uppy-StatusBar{border-radius:0 0 var(--cp-radius-xl) var(--cp-radius-xl)}
 .uppy-c-btn-primary{background:var(--cp-brand-grad);border-radius:var(--cp-radius-pill);box-shadow:var(--cp-brand-shadow)}
 /* 上下文菜单/下拉 */
-.mx-context-menu{border-radius:20px;background:var(--cp-surface-solid);border:1px solid var(--cp-border);box-shadow:var(--cp-elev-2);backdrop-filter:blur(24px) saturate(1.5);padding:6px}
+.mx-context-menu{z-index:1000;border-radius:20px;background:var(--cp-popover-bg);border:1px solid var(--cp-border);box-shadow:var(--cp-elev-2);backdrop-filter:blur(32px) saturate(1.7);-webkit-backdrop-filter:blur(32px) saturate(1.7);padding:6px}
 /* 预览器容器 */
 .pswp__bg{background:var(--cp-mask);backdrop-filter:blur(16px)}
 .art-video-player,.aplayer{border-radius:var(--cp-radius-lg);overflow:hidden;box-shadow:var(--cp-elev-1)}

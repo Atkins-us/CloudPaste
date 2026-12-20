@@ -43,6 +43,8 @@
   --cp-warn-bg:linear-gradient(150deg,rgba(254,249,195,.94),rgba(253,230,138,.55));
   --cp-warn-border:rgba(245,158,11,.32);
   --cp-mask:rgba(10,10,34,.5); --cp-seg-thumb:rgba(255,255,255,.95);
+  /* 浮层专用：近不透明底色，强模糊下也不穿透下层内容 */
+  --cp-popover-bg:linear-gradient(160deg,rgba(254,254,255,.985),rgba(241,242,255,.975) 60%,rgba(233,240,255,.97));
 }
 :root.dark,.dark{
   /* 深色：墨色底，极光更浓 */
@@ -59,6 +61,7 @@
   --cp-grid-line:rgba(165,180,252,.06);
   --cp-head-bg:rgba(13,14,28,.96);
   --cp-mask:rgba(3,3,14,.66); --cp-seg-thumb:rgba(255,255,255,.18);
+  --cp-popover-bg:linear-gradient(160deg,rgba(24,25,46,.985),rgba(15,16,34,.98) 60%,rgba(22,18,44,.975));
 }
 
 /* 主题引擎：极光(默认)/曜石/雾白，data-cp-theme 挂 <html>，与 .dark 深浅协调 */
