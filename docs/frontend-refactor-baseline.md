@@ -27,3 +27,11 @@ Actions 工作流 success + 线上 CSS/JS 指纹变化 + 首页 200，齐全才�
 - 边界过渡色：玻璃层 + 光晕 + 渐变描边，容器边缘 mask 淡出，禁止矩形硬边。
 - 动效：统一缓动 cubic-bezier(.22,1,.36,1)；入场 fade-rise；尊重 prefers-reduced-motion。
 - 上游同步：策略待用户确认；重构期间每日同步可能冲突，冲突时人工处理。
+
+## 完成记录（2026-12-20）
+- 阶段0 e7f1435 基线冻结；阶段1 d3e429a+3ce5098 token/外壳/登录/基础组件；
+  阶段2–4 aca816d 浏览上传35文件+分享paste11文件+管理员16文件 token 化，
+  脚本模板逐字未改，功能全保留。线上 CSS index-3sHKHczd.css。
+- 阶段5：覆盖层已删、属性选择器清零（原有JS查询除外）；PWA/i18n/预览器未动。
+  残余：uppy-dashboard.css 与 components/uppy 子组件、Office/PathPassword 包装器、
+  FileList 二维码深色对比、真机与登录后回归待用户确认。
