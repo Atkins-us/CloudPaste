@@ -328,3 +328,10 @@ input[type="range"]{min-height:0}
 /* 文件列表行卡片化分隔 */
 .file-item{border:1px solid var(--cp-border-soft);border-radius:16px;background:var(--cp-surface);backdrop-filter:blur(14px) saturate(1.4);margin:6px 4px;transition:background .3s var(--cp-ease),transform .3s var(--cp-ease),box-shadow .3s var(--cp-ease)}
 .file-item:hover{box-shadow:var(--cp-elev-1)}
+
+/* ===== 性能分档：流畅档（手机自动）降模糊/动效保帧率 ===== */
+html[data-cp-perf="lite"]{--cp-dur:.22s;--cp-dur-slow:.34s}
+html[data-cp-perf="lite"] .glass,html[data-cp-perf="lite"] [class*="glass-card"],html[data-cp-perf="lite"] .cp-curtain,html[data-cp-perf="lite"] .cp-drawer-panel,html[data-cp-perf="lite"] .cp-task-panel,html[data-cp-perf="lite"] .lang-menu,html[data-cp-perf="lite"] .context-menu{backdrop-filter:blur(8px) saturate(1.2)!important;-webkit-backdrop-filter:blur(8px) saturate(1.2)!important}
+html[data-cp-perf="lite"] *{animation-duration:.34s!important}
+html[data-cp-perf="lite"] .cp-skeleton{animation-duration:1.6s!important}
+@media(hover:none){html[data-cp-perf="lite"] *:hover{transform:none!important}}

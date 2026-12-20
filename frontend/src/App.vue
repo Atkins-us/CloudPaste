@@ -73,12 +73,45 @@ const pageTitleKeys = { home: "nav.home", upload: "nav.upload", "mount-explorer"
 watch(() => route.fullPath, (to, from) => {
   if (!from || splashPhase.value !== "gone") return;
   curtainTitleKey.value = pageTitleKeys[activePage.value] || "app.title";
-  curtainPhase.value = "in"; routeSkeleton.value = true; playFx("nav"); setTimeout(()=>{routeSkeleton.value=false;},780);
+  curtainPhase.value = "in"; routeSkeleton.value = true; playFx("nav"); setTimeout(()=>{routeSkeleton.value=false;},perfLite()?380:780);
   clearTimeout(curtainTimer);
-  curtainTimer = setTimeout(() => { curtainPhase.value = "out"; }, 620);
-  setTimeout(() => { if (curtainPhase.value === "out") curtainPhase.value = "idle"; }, 1350);
+  curtainTimer = setTimeout(() => { curtainPhase.value = "out"; }, perfLite()?300:620);
+  setTimeout(() => { if (curtainPhase.value === "out") curtainPhase.value = "idle"; }, perfLite()?650:1350);
 });
 
+
+
+// ===== 设备自动判断：手机流畅档 / 电脑全效果档 =====
+const perfPref=ref(localStorage.getItem("cp-perf")||"auto"); // auto|lite|full
+const perfTier=ref("full"); // 实际生效 lite|full
+const perfLite=()=>perfTier.value==="lite";
+const detectTier=()=>{
+  let score=0;
+  if(matchMedia("(pointer: coarse)").matches)score+=2;
+  if(navigator.maxTouchPoints>1)score+=1;
+  if(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent))score+=2;
+  if(Math.min(innerWidth,innerHeight)<=820)score+=2;
+  if(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)score+=1;
+  if(navigator.deviceMemory&&navigator.deviceMemory<=4)score+=1;
+  if(navigator.connection?.saveData)score+=2;
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)score+=3;
+  return score>=4?"lite":"full";
+};
+const applyPerf=()=>{
+  perfTier.value=perfPref.value==="auto"?detectTier():perfPref.value;
+  document.documentElement.dataset.cpPerf=perfTier.value;
+  if(perfLite()){glCleanup?.();glCleanup=null;if(glCanvas.value)glCanvas.value.style.display="none";}
+  else if(glCanvas.value&&glCanvas.value.style.display==="none"){glCanvas.value.style.display="";initGL();}
+};
+const setPerf=(v)=>{perfPref.value=v;localStorage.setItem("cp-perf",v);applyPerf();};
+// 帧率实测：自动档下持续掉帧则降流畅档（只降不升，防抖动）
+const probeFps=()=>{
+  if(perfPref.value!=="auto"||perfLite())return;
+  let frames=0,slow=0,last=performance.now();
+  const tick=(now)=>{const d=now-last;last=now;if(d>26)slow++;if(++frames<90)requestAnimationFrame(tick);
+    else if(slow>28){perfTier.value="lite";document.documentElement.dataset.cpPerf="lite";glCleanup?.();glCleanup=null;if(glCanvas.value)glCanvas.value.style.display="none";}};
+  requestAnimationFrame(tick);
+};
 
 // ===== 更高层次：主题引擎 / 声音触感 / WebGL极光 / 共享元素 / 路由骨架 =====
 const cpThemes=[{id:"aurora",label:"极光"},{id:"obsidian",label:"曜石"},{id:"mist",label:"雾白"}];
@@ -116,7 +149,7 @@ const initGL=()=>{
   const cv=glCanvas.value;if(!cv)return;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   const low=(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2)||navigator.connection?.saveData;
-  if(reduced||low){cv.style.display="none";return;}
+  if(reduced||low||perfLite()){cv.style.display="none";return;}
   let gl;try{gl=cv.getContext("webgl",{alpha:true,antialias:false});}catch(e){}
   if(!gl){cv.style.display="none";return;}
   const vs="attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
@@ -147,7 +180,7 @@ const initGL=()=>{
 };
 // 共享元素：文件行/卡片点击 morph 到预览容器（VT 优先的主题切换见 setTheme，此处 FLIP 兜底全浏览器）
 const onSharedClick=(e)=>{
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  if(perfLite()||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const el=e.target.closest(".shell-main li,.shell-main tr,.shell-main .file-item,.shell-main [class*='file-card']");
   if(!el||e.target.closest("button,a,input,select,textarea"))return;
   const r=el.getBoundingClientRect();if(r.width<40||r.height<24)return;
@@ -223,10 +256,10 @@ const isDev = import.meta.env.DEV;
     // 加载幕：等页面资源就绪且至少展示 900ms 后缓慢淡出
     const startedAt = Date.now();
     const dismissSplash = () => {
-      const wait = Math.max(0, 900 - (Date.now() - startedAt));
+      const wait = Math.max(0, (perfLite()?350:900) - (Date.now() - startedAt));
       setTimeout(() => {
         splashPhase.value = "fade";
-        setTimeout(() => { splashPhase.value = "gone"; }, 780);
+        setTimeout(() => { splashPhase.value = "gone"; }, perfLite()?350:780);
       }, wait);
     };
     if (document.readyState === "complete") dismissSplash();
@@ -247,7 +280,7 @@ const isDev = import.meta.env.DEV;
       showEnvSwitcher.value = hasAdminToken && hasEnvParam;
     }
 
-    applyTheme(); initGL(); document.addEventListener("click",onSharedClick,true);
+    applyTheme(); applyPerf(); initGL(); setTimeout(probeFps,1600); document.addEventListener("click",onSharedClick,true);
     log.debug("应用初始化完成");
 
     useEventListener(window, "global-message", handleGlobalMessageEvent);
@@ -310,6 +343,7 @@ const isDev = import.meta.env.DEV;
               <div class="fx-themes">
                 <button v-for="th in cpThemes" :key="th.id" type="button" class="fx-theme" :class="{active:cpTheme===th.id}" @click="setTheme(th.id)"><span class="fx-swatch" :data-theme="th.id"></span>{{ th.label }}</button>
               </div>
+              <div class="fx-perf"><span class="fx-perf-label">动画效果 · {{ perfLite() ? "流畅档" : "全效果档" }}</span><div class="fx-perf-btns"><button type="button" :class="{active:perfPref==='auto'}" @click="setPerf('auto')">自动</button><button type="button" :class="{active:perfPref==='lite'}" @click="setPerf('lite')">流畅</button><button type="button" :class="{active:perfPref==='full'}" @click="setPerf('full')">全效果</button></div></div>
               <label class="fx-row"><span>过场音效</span><input type="checkbox" v-model="fx.sound" @change="saveFx" /></label>
               <label class="fx-row"><span>振动反馈</span><input type="checkbox" v-model="fx.haptics" @change="saveFx" /></label>
             </div>
@@ -474,4 +508,13 @@ const isDev = import.meta.env.DEV;
 @media(max-width:768px){.header-inner{gap:8px}.header-actions{gap:2px}.icon-btn{width:44px;height:44px;border-radius:13px}.brand-title{font-size:18px;max-width:34vw;overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:480px){.brand-title{display:none}.fx-panel{width:min(230px,calc(100vw - 24px))}}
 @media(orientation:landscape) and (max-height:500px){.header-inner{min-height:56px}.brand-mark{width:38px;height:38px}.shell-main{padding-top:16px}}
+
+.fx-perf{display:grid;gap:8px;padding:10px 2px 4px}.fx-perf-label{font-size:13px;color:var(--cp-text-2)}
+.fx-perf-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.fx-perf-btns button{min-height:36px;border-radius:12px;border:1px solid var(--cp-border);background:var(--cp-track);color:var(--cp-text-2);cursor:pointer;transition:all .25s var(--cp-ease)}
+.fx-perf-btns button.active{background:var(--cp-brand-grad,linear-gradient(135deg,#6366f1,#d946ef));color:#fff;border-color:transparent}
+html[data-cp-perf="lite"] .header-inner,html[data-cp-perf="lite"] .footer-inner,html[data-cp-perf="lite"] .fx-panel,html[data-cp-perf="lite"] .mobile-panel,html[data-cp-perf="lite"] .pill-nav{backdrop-filter:blur(8px) saturate(1.2);-webkit-backdrop-filter:blur(8px) saturate(1.2)}
+html[data-cp-perf="lite"] .s-orb{filter:blur(48px)}
+html[data-cp-perf="lite"] .cp-splash{transition-duration:.35s}
+html[data-cp-perf="lite"] .cp-gl{display:none}
 </style>
