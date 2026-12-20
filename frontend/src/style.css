@@ -2,297 +2,123 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+/* CloudPaste 全局样式（阶段 1 重构）：token 见 styles/tokens.css。
+   六层覆盖补丁已删除；禁止属性选择器全局覆盖与后写覆盖层。 */
 
-html {
-  scroll-behavior: smooth;
-}
-
-/* Match header background to hide overscroll gap */
-body {
-  min-height: 100vh;
-  @apply bg-custom-surface transition-colors duration-200;
-}
-
-.dark body {
-  @apply bg-custom-surface-dark;
-}
-
-/* 自定义组件样式 */
-@layer components {
-  .btn-primary {
-    @apply px-4 py-2 bg-primary-600 text-white rounded-md hover:bg-primary-700 transition-colors duration-200;
-  }
-
-  .btn-secondary {
-    @apply px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors duration-200 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600;
-  }
-
-  .form-input {
-    @apply w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors duration-200 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-100 dark:focus:ring-primary-600 dark:focus:border-primary-600;
-  }
-
-  .form-label {
-    @apply block text-sm font-medium text-gray-700 mb-1 dark:text-gray-300;
-  }
-
-  .card {
-    @apply bg-custom-surface rounded-lg shadow-md overflow-hidden transition-colors duration-200 dark:bg-custom-surface-dark dark:border-gray-700;
-  }
-}
-
-/* 暗色模式样式通过 class 控制，而不是媒体查询 */
-.dark {
-  color-scheme: dark;
-}
-
-/* 移动设备优化 */
-@media (max-width: 640px) {
-  html {
-    font-size: 14px;
-  }
-}
-
-/* ===== Notivue 样式微调 ===== */
-
-/* 内容区域 - 防止长文本溢出 */
-.Notivue__content-message {
-  display: -webkit-box !important;
-  -webkit-line-clamp: 3 !important;
-  -webkit-box-orient: vertical !important;
-  overflow: hidden !important;
-  word-break: break-word;
-}
-
-/* ===== 高级感美化层（2026-12-13） ===== */
-.dark body {
-  background:
-    radial-gradient(900px 520px at 15% -10%, rgba(99,102,241,.28), transparent 60%),
-    radial-gradient(800px 480px at 90% 0%, rgba(232,121,249,.16), transparent 55%),
-    #07080c !important;
-}
-.dark .card {
-  background: rgba(255,255,255,.045) !important;
-  border: 1px solid rgba(255,255,255,.09) !important;
-  border-radius: 20px !important;
-  backdrop-filter: blur(14px);
-  box-shadow: 0 18px 50px rgba(0,0,0,.45) !important;
-  transition: transform .25s ease, border-color .25s ease !important;
-}
-.dark .card:hover { transform: translateY(-2px); border-color: rgba(165,180,252,.35) !important; }
-.btn-primary {
-  border-radius: 14px !important;
-  background: linear-gradient(135deg,#6366f1,#a855f7) !important;
-  box-shadow: 0 8px 24px rgba(99,102,241,.35);
-  transition: transform .2s ease, box-shadow .2s ease !important;
-}
-.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 12px 30px rgba(99,102,241,.45); }
-.form-input { border-radius: 14px !important; }
-.dark .form-input { background: rgba(255,255,255,.05) !important; border-color: rgba(255,255,255,.12) !important; }
-::selection { background: rgba(129,140,248,.45); }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: rgba(129,140,248,.35); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
-::-webkit-scrollbar-track { background: transparent; }
-
-/* ===== 设计系统精修 v2（对标 Linear/Vercel 级） ===== */
 :root{
-  --ease:cubic-bezier(.22,1,.36,1);
-  --ring:0 0 0 3px rgba(129,140,248,.35);
-  --elev-1:0 1px 2px rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.25);
-  --elev-2:0 2px 4px rgba(0,0,0,.3),0 20px 56px rgba(0,0,0,.5);
+  font-family:"Inter",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
 }
-*{ -webkit-tap-highlight-color:transparent; }
-body{ text-rendering:optimizeLegibility; letter-spacing:-.011em; }
-h1,h2,h3{ letter-spacing:-.02em; font-weight:650; }
-button,a,input,select,textarea{ transition:all .22s var(--ease); }
-:focus-visible{ outline:none !important; box-shadow:var(--ring) !important; }
-button:active{ transform:scale(.98); }
-.dark .card{ box-shadow:var(--elev-1) !important; }
-.dark .card:hover{ box-shadow:var(--elev-2) !important; }
-table th{ font-size:12px; text-transform:uppercase; letter-spacing:.06em; opacity:.65; font-weight:600; }
-table td,table th{ padding-top:12px; padding-bottom:12px; }
-.dark tr{ border-color:rgba(255,255,255,.06) !important; }
-.dark tbody tr:hover{ background:rgba(129,140,248,.06) !important; }
-img{ border-radius:12px; }
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{ animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+html{scroll-behavior:smooth;overflow-x:clip}
+body{
+  min-height:100vh;margin:0;color:var(--cp-text);background:var(--cp-bg);
+  text-rendering:optimizeLegibility;letter-spacing:-.011em;
+  transition:background var(--cp-dur) var(--cp-ease),color var(--cp-dur) var(--cp-ease);
 }
-@media (max-width:640px){
-  .card{ border-radius:16px !important; }
-  button{ min-height:44px; }
-}
-
-/* ===== 浅色模式高级感 ===== */
-html:not(.dark) body{
-  background:
-    radial-gradient(900px 520px at 15% -10%, rgba(99,102,241,.14), transparent 60%),
-    radial-gradient(800px 480px at 90% 0%, rgba(232,121,249,.10), transparent 55%),
-    #f6f7fb !important;
-}
-html:not(.dark) .card{
-  background:rgba(255,255,255,.82) !important;
-  border:1px solid rgba(15,23,42,.07) !important;
-  border-radius:20px !important;
-  backdrop-filter:blur(14px);
-  box-shadow:0 1px 2px rgba(15,23,42,.05),0 16px 40px rgba(15,23,42,.08) !important;
-  transition:transform .25s var(--ease),box-shadow .25s var(--ease) !important;
-}
-html:not(.dark) .card:hover{
-  transform:translateY(-2px);
-  box-shadow:0 2px 4px rgba(15,23,42,.06),0 24px 56px rgba(15,23,42,.12) !important;
-}
-html:not(.dark) header{
-  background:rgba(255,255,255,.75) !important;
-  backdrop-filter:blur(16px) saturate(1.4);
-  border-bottom:1px solid rgba(15,23,42,.06) !important;
-}
-
-/* ===== 全模块统一设计语言 v3（2026-12-13） ===== */
-/* 容器防裁切 */
-main,.shell-main{box-sizing:border-box}
-main > *{min-width:0}
-/* 卡片/面板统一玻璃拟态 */
-.card,[class*="rounded-lg"][class*="shadow"],[class*="rounded-xl"][class*="border"]{
-  border-radius:18px;
-}
-html:not(.dark) .bg-white{border-color:rgba(15,23,42,.06)}
-/* 输入框统一 13px 圆角（去胶囊感） */
-input,select,textarea{border-radius:13px !important;box-sizing:border-box;max-width:100%}
-select{padding-right:40px !important}
-label{padding-left:2px}
-/* 长文本换行 */
-td,th,.truncate{overflow-wrap:anywhere}
-p,span,div{overflow-wrap:break-word}
-/* 徽章不换行 */
-[class*="rounded-full"][class*="text-xs"],.badge{white-space:nowrap;flex-shrink:0}
-/* 按钮对比度与触控 */
-button{font-weight:560}
-.btn-primary,.bg-blue-600,.bg-indigo-600{color:#fff !important}
-button:disabled{opacity:.62;filter:saturate(.55)}
-/* 表格表头吸顶不穿透 */
-thead th{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.95);backdrop-filter:blur(16px)}
-.dark thead th{background:rgba(17,18,26,.95)}
-tbody tr{transition:background .22s cubic-bezier(.22,1,.36,1)}
-/* 侧栏/抽屉毛玻璃 */
-aside,[class*="sidebar"],[class*="drawer"]{backdrop-filter:blur(20px) saturate(1.4)}
-/* 弹窗玻璃化 */
-[role="dialog"],.modal{border-radius:22px !important}
-/* 自然过渡统一 */
-a,button,input,select,textarea,.card{transition-timing-function:cubic-bezier(.22,1,.36,1)}
-/* 标题层级 */
-h1{letter-spacing:-.025em;font-weight:720}
-h2,h3{letter-spacing:-.018em;font-weight:650}
-/* 移动端防挤压 */
-@media(max-width:760px){
-  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
-}
-
-/* ===== 移动端横向溢出修复 v4 ===== */
-html,body{overflow-x:clip !important;max-width:100%}
-*,*::before,*::after{box-sizing:border-box}
-img,video,canvas,svg,iframe{max-width:100%}
-main,.shell-main{width:100% !important;max-width:100% !important;min-width:0}
-main > *,main > * > *{max-width:100%;min-width:0}
-.card{max-width:100%}
-@media(max-width:760px){
-  .shell-main{padding-left:12px !important;padding-right:12px !important}
-  main [class*="max-w-"]{max-width:100% !important}
-  main [class*="w-["]{max-width:100% !important}
-  h1,h2,h3{overflow-wrap:anywhere}
-  button{max-width:100%}
-}
-
-/* ===== v5 过渡色与自然动画（2026-12-13 审核修复） ===== */
-:root{--glow:rgba(129,140,248,.28);--glow2:rgba(232,121,249,.16);--edge:linear-gradient(135deg,rgba(129,140,248,.45),rgba(232,121,249,.25),rgba(255,255,255,.1))}
-/* 1 边界过渡色：玻璃底+彩色光晕+渐变描边，杜绝硬切 */
-html:not(.dark) .card,html:not(.dark) [class*="bg-white"]{
-  background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(238,240,255,.78)) !important;
-  backdrop-filter:blur(18px) saturate(1.5);
-  border:1px solid rgba(129,140,248,.22) !important;
-  box-shadow:0 1px 2px rgba(99,102,241,.06),0 12px 36px rgba(99,102,241,.13),0 28px 70px rgba(168,85,247,.10) !important;
-}
-.dark .card,.dark [class*="bg-gray-800"],.dark [class*="bg-gray-900"]{
-  background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05)) !important;
-  border:1px solid rgba(165,180,252,.18) !important;
-  box-shadow:0 12px 40px rgba(0,0,0,.45),0 0 0 1px rgba(129,140,248,.06),0 24px 70px rgba(99,102,241,.16) !important;
-}
-button:not(.btn-primary){box-shadow:0 2px 10px rgba(99,102,241,.10)}
-/* 黄色提示框过渡色 */
-[class*="bg-yellow"],[class*="bg-amber"]{
-  background:linear-gradient(150deg,rgba(254,249,195,.92),rgba(253,230,138,.55)) !important;
-  border:1px solid rgba(245,158,11,.28) !important;
-  box-shadow:0 10px 32px rgba(245,158,11,.16) !important;backdrop-filter:blur(12px);
-}
-/* 编辑器卡片统一圆角、去方角顶边 */
-.vditor,.vditor-toolbar,.editor-wrapper>div,[class*="editor"]>[class*="border"]{border-radius:18px !important;overflow:hidden}
-.vditor-toolbar{border-bottom:1px solid rgba(129,140,248,.16) !important;background:linear-gradient(180deg,rgba(238,240,255,.85),rgba(255,255,255,.6)) !important}
-.dark .vditor-toolbar{background:linear-gradient(180deg,rgba(99,102,241,.14),rgba(255,255,255,.03)) !important}
-/* 工具栏分隔竖线不悬空 */
-.vditor-toolbar__divider{height:18px !important;align-self:center;opacity:.35;background:linear-gradient(180deg,transparent,rgba(99,102,241,.5),transparent) !important;width:1px !important}
-/* 2 页面入场淡入上浮、加载过渡 */
-@keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-main>*{animation:pageIn .45s cubic-bezier(.22,1,.36,1) both}
-@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
-[class*="animate-pulse"]{background:linear-gradient(100deg,rgba(129,140,248,.08) 40%,rgba(129,140,248,.2) 50%,rgba(129,140,248,.08) 60%);background-size:200% 100%;animation:shimmer 1.4s linear infinite}
-[class*="loading"],[class*="progress"]{transition:opacity .4s ease,width .4s cubic-bezier(.22,1,.36,1)}
-/* 4 开关控件比例修复 */
-button[role="switch"],[class*="switch"]{width:46px !important;height:26px !important;min-height:26px !important;flex:none;border-radius:99px !important;position:relative}
-button[role="switch"]>span,[class*="switch"]>span{width:20px !important;height:20px !important;border-radius:50% !important;transition:transform .3s cubic-bezier(.22,1,.36,1) !important}
-input[type="checkbox"].peer+div,input[type="checkbox"].peer+span{width:46px !important;height:26px !important;min-height:26px !important;flex:none}
-input[type="checkbox"].peer+div::after,input[type="checkbox"].peer+span::after{width:20px !important;height:20px !important}
-/* 5 遮罩统一模糊覆盖顶栏、弹窗抽屉过渡 */
-[class*="bg-black/"],[class*="bg-gray-900/"],.modal-backdrop,[class*="overlay"]{
-  backdrop-filter:blur(10px) saturate(1.3);background:rgba(15,18,38,.42) !important;z-index:90 !important;
-  transition:opacity .35s ease;
-}
-[role="dialog"],.modal{animation:pageIn .38s cubic-bezier(.22,1,.36,1) both;box-shadow:0 24px 70px rgba(76,29,149,.28),0 0 0 1px rgba(165,180,252,.25) !important}
-aside,[class*="drawer"]{box-shadow:24px 0 60px rgba(99,102,241,.18) !important;border-right:1px solid rgba(165,180,252,.25) !important;transition:transform .42s cubic-bezier(.22,1,.36,1) !important}
-/* 搜索弹窗不截断 */
-[role="dialog"] input{white-space:normal}
-[role="dialog"] [class*="truncate"]{white-space:normal;overflow-wrap:anywhere}
-/* 登录标签切换高度平滑 */
-form{transition:all .4s cubic-bezier(.22,1,.36,1)}
-@media(prefers-reduced-motion:reduce){main>*,[role="dialog"]{animation:none}}
-
-/* v5 deploy retrigger */
-
-/* ===== v6 自审修复（2026-12-13 晚间，未推送） ===== */
-/* 1 开关规则误伤：[class*="switch"] 会命中 env-switcher / custom-mini-switcher 等切换器，
-   把它们压成 46x26 胶囊。只保留真正的 role=switch，切换器恢复自适应尺寸。 */
-[class*="switcher"],.env-switcher,.custom-mini-switcher{
-  width:auto !important;height:auto !important;min-height:0 !important;flex:none;
-}
-button[role="switch"]{width:46px !important;height:26px !important}
-/* 登录方式等整行按钮不被压窄、不截断 */
-form ~ div button,form button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
-/* 2 背景晕染矩形硬边：晕染改挂 body 固定全屏层并以遮罩淡出，
-   壳层容器不再自带底色/描边/阴影形成内缩矩形。 */
-body{background-attachment:fixed !important}
-main,.shell-main,#app>div{background:transparent !important;border:none !important;box-shadow:none !important}
+/* 背景晕染：固定全屏层 + mask 淡出，无矩形硬边 */
 body::before{
   content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:
-    radial-gradient(900px 520px at 15% -10%,rgba(99,102,241,.16),transparent 60%),
-    radial-gradient(800px 480px at 90% 0%,rgba(232,121,249,.12),transparent 55%),
-    radial-gradient(700px 500px at 50% 110%,rgba(34,211,238,.10),transparent 60%);
+    radial-gradient(900px 520px at 15% -10%,var(--cp-glow-a),transparent 60%),
+    radial-gradient(800px 480px at 90% 0%,var(--cp-glow-b),transparent 55%),
+    radial-gradient(700px 500px at 50% 110%,var(--cp-glow-c),transparent 60%);
   -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 78%,transparent 100%);
           mask-image:linear-gradient(180deg,#000 0%,#000 78%,transparent 100%);
 }
-.dark body::before{
-  background:
-    radial-gradient(900px 520px at 15% -10%,rgba(99,102,241,.28),transparent 60%),
-    radial-gradient(800px 480px at 90% 0%,rgba(232,121,249,.16),transparent 55%),
-    radial-gradient(700px 500px at 50% 110%,rgba(34,211,238,.12),transparent 60%);
+.dark{color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+img,video,canvas,svg,iframe{max-width:100%}
+h1{letter-spacing:-.025em;font-weight:720}
+h2,h3{letter-spacing:-.018em;font-weight:650}
+::selection{background:rgba(129,140,248,.45)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(129,140,248,.35);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+:focus-visible{outline:none;box-shadow:var(--cp-ring)}
+button{font-weight:560}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.62;filter:saturate(.55)}
+a,button,input,select,textarea{transition:border-color var(--cp-dur-fast) var(--cp-ease),background-color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+input,select,textarea{border-radius:13px;max-width:100%}
+select{padding-right:40px}
+label{padding-left:2px}
+td,th,p,span,div{overflow-wrap:break-word}
+.badge{white-space:nowrap;flex-shrink:0}
+
+/* 基础组件类（与 components/ui 对应，旧模板过渡期共用） */
+@layer components{
+  .btn-primary{
+    @apply px-4 py-2 text-white;
+    border-radius:var(--cp-radius);background:var(--cp-brand-grad);
+    box-shadow:0 8px 24px rgba(99,102,241,.35);
+  }
+  .btn-primary:hover{transform:translateY(-1px);box-shadow:0 12px 30px rgba(99,102,241,.45)}
+  .btn-secondary{
+    @apply px-4 py-2;
+    border-radius:var(--cp-radius);color:var(--cp-text);
+    background:var(--cp-surface-solid);border:1px solid var(--cp-border-soft);
+  }
+  .form-input{
+    @apply w-full px-3 py-2;
+    border-radius:13px;color:var(--cp-text);
+    background:var(--cp-input-bg);border:1px solid var(--cp-input-border);
+  }
+  .form-input:focus{outline:none;border-color:#818cf8;box-shadow:var(--cp-ring)}
+  .form-label{display:block;font-size:.875rem;font-weight:600;color:var(--cp-text-2);margin-bottom:.25rem}
+  .card{
+    border-radius:var(--cp-radius-lg);overflow:hidden;color:var(--cp-text);
+    background:var(--cp-surface);border:1px solid var(--cp-border);
+    backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-1);
+    transition:transform var(--cp-dur) var(--cp-ease),box-shadow var(--cp-dur) var(--cp-ease),border-color var(--cp-dur) var(--cp-ease);
+  }
+  .card:hover{transform:translateY(-2px);box-shadow:var(--cp-elev-2)}
 }
 
-/* v6.1 自审复查修复：mode-switch 同样被 [class*="switch"] 误伤；登录晕染容器矩形硬边 */
-.mode-switch{width:auto !important;height:auto !important;min-height:0 !important;flex:none;border-radius:15px !important;position:static !important}
-.mode-switch>button{width:auto !important;height:auto !important;min-height:42px !important;border-radius:12px !important;position:static !important}
-.login-shell{width:100vw;margin-left:calc(50% - 50vw);background:transparent !important}
-.login-shell.dark{background:linear-gradient(180deg,transparent,#07080c 16%,#07080c 92%,transparent) !important}
-.login-aurora{-webkit-mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent)}
-.mode-switch>button{white-space:normal !important;line-height:1.25;padding:6px 8px !important;text-overflow:clip !important}
+/* 表格：表头吸顶不穿透 */
+table th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.65;font-weight:600}
+table td,table th{padding-top:12px;padding-bottom:12px}
+thead th{position:sticky;top:0;z-index:20;background:var(--cp-head-bg);backdrop-filter:blur(16px)}
+tbody tr{transition:background var(--cp-dur-fast) var(--cp-ease)}
+.dark tbody tr:hover{background:rgba(129,140,248,.06)}
+@media(max-width:760px){table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}}
+
+/* 真正的开关（仅 role=switch，不再误伤切换器） */
+button[role="switch"]{width:46px;height:26px;min-height:26px;flex:none;border-radius:99px;position:relative}
+button[role="switch"]>span{width:20px;height:20px;border-radius:50%;transition:transform var(--cp-dur) var(--cp-ease)}
+
+/* 弹窗/遮罩/抽屉 */
+.modal-backdrop,.overlay{backdrop-filter:blur(10px) saturate(1.3);background:var(--cp-mask);transition:opacity .35s ease}
+[role="dialog"],.modal{border-radius:22px;animation:cp-page-in .38s var(--cp-ease) both;box-shadow:var(--cp-elev-2)}
+aside{transition:transform .42s var(--cp-ease)}
+
+/* 提示框过渡色（具体类名枚举，不用属性选择器） */
+.bg-yellow-50,.bg-yellow-100,.bg-amber-50,.bg-amber-100{
+  background:var(--cp-warn-bg);border:1px solid var(--cp-warn-border);
+  box-shadow:0 10px 32px rgba(245,158,11,.16);backdrop-filter:blur(12px);
+}
+
+/* 编辑器 */
+.vditor,.vditor-toolbar{border-radius:18px;overflow:hidden}
+.vditor-toolbar{border-bottom:1px solid var(--cp-border);background:var(--cp-surface)}
+.vditor-toolbar__divider{height:18px;align-self:center;opacity:.35;width:1px;
+  background:linear-gradient(180deg,transparent,rgba(99,102,241,.5),transparent)}
+
+/* 入场与加载 */
+@keyframes cp-page-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+main>*{animation:cp-page-in var(--cp-dur-slow) var(--cp-ease) both}
+@keyframes cp-shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.animate-pulse{background:linear-gradient(100deg,rgba(129,140,248,.08) 40%,rgba(129,140,248,.2) 50%,rgba(129,140,248,.08) 60%);background-size:200% 100%;animation:cp-shimmer 1.4s linear infinite}
+
+/* Notivue 长文本 */
+.Notivue__content-message{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+
+@media(max-width:640px){
+  html{font-size:14px}
+  .card{border-radius:16px}
+  button{min-height:44px}
+  button[role="switch"]{min-height:26px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms;transition-duration:.01ms;scroll-behavior:auto}
+  main>*,[role="dialog"]{animation:none}
+}

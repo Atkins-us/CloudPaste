@@ -249,49 +249,47 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.login-shell{position:relative;min-height:100dvh;overflow:hidden;background:#f4f5fa;color:#111827;font-family:Inter,system-ui,sans-serif}
-.login-shell.dark{background:#07080c;color:#f5f5f7}
-.login-aurora{position:absolute;inset:0;pointer-events:none}
+/* 登录页（阶段 1 重写）：只引用 --cp-* token，脚本逻辑未动；
+   全宽出血 + 晕染 mask 淡出，无矩形硬边 */
+.login-shell{position:relative;min-height:100dvh;width:100vw;margin-left:calc(50% - 50vw);overflow:hidden;background:transparent;color:var(--cp-text);font-family:Inter,system-ui,sans-serif}
+.login-aurora{position:absolute;inset:0;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent)}
 .orb{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55}
-.orb-a{width:560px;height:560px;left:-140px;top:-220px;background:#6366f1}
-.orb-b{width:480px;height:480px;right:-120px;top:-160px;background:#e879f9;opacity:.35}
-.orb-c{width:420px;height:420px;left:42%;bottom:-280px;background:#38bdf8;opacity:.28}
-.grid-fade{position:absolute;inset:0;background-image:linear-gradient(rgba(129,140,248,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(129,140,248,.07) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent)}
+.orb-a{width:560px;height:560px;left:-140px;top:-220px;background:var(--cp-brand-1)}
+.orb-b{width:480px;height:480px;right:-120px;top:-160px;background:var(--cp-brand-3);opacity:.35}
+.orb-c{width:420px;height:420px;left:42%;bottom:-280px;background:var(--cp-accent);opacity:.28}
+.grid-fade{position:absolute;inset:0;background-image:linear-gradient(rgba(129,140,248,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(129,140,248,.07) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent);mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent)}
 .login-stage{position:relative;z-index:1;min-height:100dvh;display:grid;place-items:center;padding:28px 18px}
-.login-card{width:min(420px,100%);padding:38px 36px 30px;border-radius:28px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.55);backdrop-filter:blur(22px) saturate(1.5);box-shadow:0 24px 64px rgba(99,102,241,.14);transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s}
-.login-card:hover{transform:translateY(-3px);box-shadow:0 4px 10px rgba(15,23,42,.07),0 40px 96px rgba(15,23,42,.2)}
-.dark .login-card{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.11);box-shadow:0 2px 6px rgba(0,0,0,.4),0 32px 80px rgba(0,0,0,.55)}
-.brand{text-align:center;margin-bottom:26px;background:transparent !important;border:0 !important;backdrop-filter:none !important;box-shadow:none !important}
-.brand-mark{width:54px;height:54px;margin:0 auto 14px;border-radius:17px;background:linear-gradient(135deg,#6366f1,#a855f7 55%,#e879f9);display:grid;place-items:center;box-shadow:0 14px 34px rgba(99,102,241,.45)}
+.login-card{width:min(420px,100%);padding:38px 36px 30px;border-radius:var(--cp-radius-xl);background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(22px) saturate(1.5);box-shadow:var(--cp-elev-2);animation:cp-card-in .55s var(--cp-ease) both;transition:transform var(--cp-dur) var(--cp-ease),box-shadow var(--cp-dur) var(--cp-ease)}
+.login-card:hover{transform:translateY(-3px)}
+@keyframes cp-card-in{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.brand{text-align:center;margin-bottom:26px}
+.brand-mark{width:54px;height:54px;margin:0 auto 14px;border-radius:17px;background:var(--cp-brand-grad);display:grid;place-items:center;box-shadow:0 14px 34px rgba(99,102,241,.45)}
 .brand-mark span{width:24px;height:24px;border-radius:8px;background:rgba(255,255,255,.92);box-shadow:inset 0 0 0 6px rgba(99,102,241,.28)}
 .brand-name{margin:0;font-size:13px;font-weight:650;letter-spacing:.16em;text-transform:uppercase;opacity:.55}
 .brand h1{margin:8px 0 0;font-size:27px;font-weight:700;letter-spacing:-.025em}
-.mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:15px;background:rgba(15,23,42,.06);margin-bottom:24px}
-.dark .mode-switch{background:rgba(255,255,255,.07)}
-.mode-switch button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;border-radius:12px;background:transparent;color:inherit;font-size:13px;font-weight:560;opacity:.62;cursor:pointer;transition:all .25s cubic-bezier(.22,1,.36,1)}
-.mode-switch button.active{opacity:1;background:rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(15,23,42,.08)}
-.dark .mode-switch button.active{background:rgba(255,255,255,.13);box-shadow:0 3px 14px rgba(0,0,0,.35)}
-.login-form{display:grid;gap:17px}
+/* 分段控件：滑动指示器，文字换行不截断 */
+.mode-switch{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:15px;background:var(--cp-track);margin-bottom:24px}
+.mode-switch::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:12px;background:var(--cp-surface-solid);box-shadow:0 2px 8px rgba(15,23,42,.10);transition:transform var(--cp-dur) var(--cp-ease)}
+.mode-switch:has(button.active:last-child)::before{transform:translateX(100%)}
+.mode-switch button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:6px 8px;white-space:normal;line-height:1.25;overflow-wrap:anywhere;border:0;border-radius:12px;background:transparent;color:inherit;font-size:13px;font-weight:560;opacity:.62;cursor:pointer;transition:opacity var(--cp-dur-fast) var(--cp-ease)}
+.mode-switch button.active{opacity:1}
+.login-form{display:grid;gap:17px;animation:cp-form-fade .35s ease both}
+@keyframes cp-form-fade{from{opacity:0}to{opacity:1}}
 .field{display:grid;gap:8px;font-size:13.5px;font-weight:600;letter-spacing:.01em}
-.field input{height:50px;padding:0 16px;border-radius:15px;border:1px solid rgba(15,23,42,.13);background:rgba(255,255,255,.72);color:inherit;font-size:15.5px;outline:none;transition:border-color .2s,box-shadow .2s,background .2s}
-.dark .field input{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.14)}
-.field input:focus{border-color:#818cf8;box-shadow:0 0 0 4px rgba(129,140,248,.24)}
+.field input{height:50px;padding:0 16px;border-radius:15px;border:1px solid var(--cp-input-border);background:var(--cp-input-bg);color:inherit;font-size:15.5px;outline:none;transition:border-color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease)}
+.field input:focus{border-color:#818cf8;box-shadow:var(--cp-ring)}
 .remember{display:flex;align-items:center;gap:9px;font-size:14px;opacity:.78;cursor:pointer;user-select:none}
-.remember input{width:17px;height:17px;accent-color:#6366f1}
+.remember input{width:17px;height:17px;accent-color:var(--cp-brand-1)}
 .error-box{margin:0;padding:13px 15px;border-radius:14px;font-size:14px;background:rgba(239,68,68,.1);color:#b91c1c;border:1px solid rgba(239,68,68,.22)}
 .dark .error-box{color:#fca5a5}
-.submit-btn{display:flex;align-items:center;justify-content:center;gap:9px;height:52px;border:0;border-radius:16px;background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff;font-size:15.5px;font-weight:650;cursor:pointer;box-shadow:0 12px 30px rgba(99,102,241,.38);transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .22s,opacity .22s}
+.submit-btn{display:flex;align-items:center;justify-content:center;gap:9px;height:52px;border:0;border-radius:16px;background:var(--cp-brand-grad);color:#fff;font-size:15.5px;font-weight:650;cursor:pointer;box-shadow:0 12px 30px rgba(99,102,241,.38);transition:transform var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast)}
 .submit-btn:hover:not(:disabled){transform:translateY(-1.5px);box-shadow:0 17px 38px rgba(99,102,241,.48)}
 .submit-btn:active:not(:disabled){transform:scale(.985)}
 .submit-btn:disabled{opacity:.62;cursor:not-allowed}
-.spinner{width:17px;height:17px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .7s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.guest-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin-top:16px;border:0;border-radius:15px;background:transparent;color:inherit;font-size:14.5px;font-weight:560;opacity:.66;cursor:pointer;transition:all .22s}
+.spinner{width:17px;height:17px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:cp-spin .7s linear infinite}
+@keyframes cp-spin{to{transform:rotate(360deg)}}
+.guest-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin-top:16px;border:0;border-radius:15px;background:transparent;color:inherit;font-size:14.5px;font-weight:560;opacity:.66;cursor:pointer;transition:opacity var(--cp-dur-fast) var(--cp-ease),background var(--cp-dur-fast) var(--cp-ease)}
 .guest-btn:hover:not(:disabled){opacity:1;background:rgba(129,140,248,.1)}
 @media(max-width:480px){.login-card{padding:32px 24px 26px;border-radius:24px}}
-.login-card{animation:cardIn .55s cubic-bezier(.22,1,.36,1) both}
-@keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
-.login-form{animation:formFade .35s ease both}
-@keyframes formFade{from{opacity:0}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.login-card,.submit-btn{transition:none;animation:none}.spinner{animation-duration:1.6s}}
+@media(prefers-reduced-motion:reduce){.login-card,.login-form{animation:none}.mode-switch::before,.submit-btn{transition:none}.spinner{animation-duration:1.6s}}
 </style>
