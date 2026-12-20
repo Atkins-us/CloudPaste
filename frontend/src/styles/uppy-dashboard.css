@@ -14,102 +14,17 @@
 .uppy-ProgressBar{background:var(--cp-brand-grad) !important}
 .uppy-StatusBar{background:transparent !important;color:var(--cp-text) !important}
 .uppy-c-btn-primary{background:var(--cp-brand-grad) !important;border:none !important;border-radius:999px !important;box-shadow:var(--cp-brand-shadow)}
-/* Uppy Dashboard共享样式 */
-
-.uppy-container {
-  border-radius: 0.5rem;
-  overflow: hidden;
-}
-
-.uppy-Dashboard {
-  border: none !important;
-  background: transparent !important;
-  font-family: inherit !important;
-  border-radius: 0.5rem !important;
-}
-
-.uppy-Dashboard-inner {
-  border-radius: 0.5rem !important;
-  border: 2px dashed #d1d5db !important;
-  background: #f9fafb !important;
-  transition: all 0.3s ease !important;
-}
-
-.uppy-Dashboard-inner:hover {
-  border-color: #3b82f6 !important;
-  background: #eff6ff !important;
-}
-
-/* 暗色模式适配 */
-.dark .uppy-Dashboard-inner {
-  border-color: #4b5563 !important;
-  background: #374151 !important;
-  color: #f3f4f6 !important;
-}
-
-.dark .uppy-Dashboard-inner:hover {
-  border-color: #3b82f6 !important;
-  background: #1f2937 !important;
-}
-
-.dark .uppy-Dashboard-AddFiles {
-  background: transparent !important;
-  color: #f3f4f6 !important;
-}
-
-.dark .uppy-Dashboard-AddFiles-title {
-  color: #f3f4f6 !important;
-}
-
-/* 文件项样式 */
-.uppy-Dashboard-file {
-  border-radius: 0.5rem !important;
-  border: 1px solid #e5e7eb !important;
-  background: white !important;
-  transition: all 0.2s ease !important;
-}
-
-.uppy-Dashboard-file:hover {
-  border-color: #3b82f6 !important;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1) !important;
-}
-
-.dark .uppy-Dashboard-file {
-  background: #4b5563 !important;
-  border-color: #6b7280 !important;
-  color: #f3f4f6 !important;
-}
-
-.dark .uppy-Dashboard-file:hover {
-  border-color: #3b82f6 !important;
-  background: #6b7280 !important;
-}
-
-/* 进度条样式 */
-.uppy-ProgressBar {
-  background: #3b82f6 !important;
-  border-radius: 0.25rem !important;
-  height: 0.25rem !important;
-}
-
-/* 状态栏样式 */
-.uppy-StatusBar {
-  border-radius: 0.5rem !important;
-  margin-top: 0.5rem !important;
-  border: 1px solid #e5e7eb !important;
-  background: #f9fafb !important;
-}
-
-.dark .uppy-StatusBar {
-  background: #4b5563 !important;
-  border-color: #6b7280 !important;
-  color: #f3f4f6 !important;
-}
-
-/* 隐藏品牌信息 */
-.uppy-Dashboard-poweredBy {
-  display: none !important;
-}
+/* 容器与文件项（主题化，旧纯白覆盖层已删除） */
+.uppy-container{border-radius:28px;overflow:hidden}
+.uppy-Dashboard{border:none !important;background:transparent !important;font-family:inherit !important}
+.uppy-Dashboard-AddFiles{padding:20px 14px 14px !important}
+.uppy-DashboardTabs{padding:6px 10px 0 !important;gap:8px}
+.uppy-DashboardTab-btn{background:transparent !important;color:var(--cp-text) !important}
+.uppy-DashboardTab-icon{color:var(--cp-brand-2) !important}
+.uppy-Dashboard-file:hover{box-shadow:var(--cp-elev-1)}
+.uppy-StatusBar{border:1px solid var(--cp-border-soft) !important;border-radius:16px !important;margin-top:8px !important;background:var(--cp-track) !important}
+.uppy-Dashboard-poweredBy{display:none !important}
+@media(max-width:640px){.uppy-Dashboard-AddFiles{padding:14px 10px 10px !important}.uppy-Dashboard-AddFiles-title{font-size:15px !important}}
 
 /* URL导入插件输入框宽度优化 */
 .uppy-Url-input {
@@ -170,14 +85,4 @@
   color: #fca5a5 !important;
 }
 
-/* 响应式调整 */
-@media (max-width: 768px) {
-  .uppy-Dashboard-AddFiles {
-    padding: 1.5rem 1rem !important;
-  }
 
-  .uppy-Dashboard-browse {
-    padding: 0.5rem 1rem !important;
-    font-size: 0.875rem !important;
-  }
-}

@@ -1,7 +1,7 @@
 <!-- UppyDashboardContainer.vue - Uppy Dashboard容器组件 -->
 <template>
   <div class="uppy-container mb-4">
-    <div ref="container" :id="containerId" class="min-h-[300px]"></div>
+    <div ref="container" :id="containerId" class="cp-uppy-host"></div>
 
     <!-- 提示信息区域 -->
     <div class="mt-2 text-center">
@@ -89,3 +89,4 @@ const container = ref(null);
 
 defineExpose({ container });
 </script>
+

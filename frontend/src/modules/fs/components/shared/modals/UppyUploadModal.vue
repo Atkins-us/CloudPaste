@@ -1,8 +1,7 @@
 <template>
-  <div v-if="isOpen" class="fixed inset-0 z-[60] overflow-auto bg-black bg-opacity-50 flex items-center justify-center p-2 sm:p-4 pt-20 sm:pt-4">
+  <div v-if="isOpen" class="cp-upload-overlay fixed inset-0 z-[160] overflow-auto flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div
-      class="relative w-full max-w-sm sm:max-w-3xl lg:max-w-5xl h-auto min-h-[400px] sm:min-h-[500px] max-h-[85vh] sm:max-h-[80vh] rounded-lg shadow-xl flex flex-col"
-      :class="darkMode ? 'bg-gray-800' : 'bg-white'"
+      class="cp-upload-panel relative w-full max-w-full sm:max-w-3xl lg:max-w-5xl h-auto max-h-[92dvh] sm:max-h-[88vh] flex flex-col"
     >
       <!-- 弹窗标题栏 -->
       <div class="p-4 flex justify-between items-center border-b" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
@@ -498,7 +497,7 @@ const getDashboardConfig = () => ({
   target: uppyContainerRef.value.container,
   theme: props.darkMode ? "dark" : "light",
   width: "100%",
-  height: 400,
+  height: typeof window !== 'undefined' && window.innerWidth < 640 ? 240 : 340,
   showProgressDetails: true,
   showRemoveButtonAfterComplete: true,
   hideUploadButton: true,
@@ -1240,4 +1239,14 @@ onBeforeUnmount(() => {
 :deep(.uppy-StatusBar){border-radius:0 0 var(--cp-radius-xl) var(--cp-radius-xl);background:var(--cp-glass)}
 :deep(.uppy-c-btn-primary){background:var(--cp-brand-grad);border-radius:var(--cp-radius-sm);transition:filter var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease)}
 :deep(.uppy-c-btn-primary:hover){filter:brightness(1.06)}
+</style>
+<style scoped>
+.cp-upload-overlay{background:var(--cp-mask);backdrop-filter:blur(16px) saturate(1.45);-webkit-backdrop-filter:blur(16px) saturate(1.45);animation:cp-upload-fade .38s var(--cp-ease) both}
+.cp-upload-panel{border-radius:30px 30px 0 0;background:radial-gradient(110% 55% at 50% -8%,var(--cp-glow-a),transparent 62%),var(--cp-popover-bg);border:1px solid var(--cp-border);border-bottom:none;box-shadow:var(--cp-elev-2),0 -18px 60px rgba(91,91,214,.22);backdrop-filter:blur(30px) saturate(1.65);-webkit-backdrop-filter:blur(30px) saturate(1.65);color:var(--cp-text);overflow:hidden;animation:cp-upload-rise .5s var(--cp-ease) both}
+.cp-upload-panel>:first-child,.cp-upload-panel>:nth-child(3){border-color:var(--cp-border-soft) !important;background:linear-gradient(180deg,color-mix(in srgb,var(--cp-glow-a) 20%,transparent),transparent)}
+.cp-upload-panel::before{content:"";position:absolute;inset:0 0 auto;height:110px;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,var(--cp-glow-b) 42%,transparent),transparent);mask-image:linear-gradient(180deg,#000,transparent)}
+@media(min-width:640px){.cp-upload-panel{border-radius:30px;border-bottom:1px solid var(--cp-border)}}
+@keyframes cp-upload-fade{from{opacity:0}}
+@keyframes cp-upload-rise{from{opacity:0;transform:translateY(28px) scale(.99)}}
+html[data-cp-perf="lite"] .cp-upload-overlay,html[data-cp-perf="lite"] .cp-upload-panel{backdrop-filter:blur(8px) saturate(1.2);-webkit-backdrop-filter:blur(8px) saturate(1.2)}
 </style>
