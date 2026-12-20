@@ -170,6 +170,7 @@ const isDev = import.meta.env.DEV;
     <div class="shell-aurora" aria-hidden="true"><i class="s-orb s-orb-a"></i><i class="s-orb s-orb-b"></i></div>
 
     <div v-if="splashPhase !== 'gone'" class="cp-splash" :class="{ fading: splashPhase === 'fade' }" aria-hidden="true">
+      <img class="cp-splash-art" src="/images/splash-art.svg" alt="" aria-hidden="true" />
       <div class="cp-splash-inner">
         <span class="cp-splash-mark"><i></i></span>
         <span class="cp-splash-title">{{ siteConfigStore.siteTitle || $t("app.title") }}</span>
@@ -178,6 +179,7 @@ const isDev = import.meta.env.DEV;
     </div>
 
     <div v-if="curtainPhase !== 'idle'" class="cp-curtain" :class="curtainPhase" aria-hidden="true">
+      <img class="cp-curtain-art" src="/images/curtain-art.svg" alt="" aria-hidden="true" />
       <div class="cp-curtain-inner">
         <span class="cp-curtain-mark"><i></i></span>
         <span class="cp-curtain-title">{{ $t(curtainTitleKey) }}</span>
@@ -333,4 +335,10 @@ const isDev = import.meta.env.DEV;
 .cp-curtain-line{width:120px;height:4px;border-radius:99px;background:var(--cp-brand-grad);transform:scaleX(0);transition:transform .55s var(--cp-ease) .22s}
 .cp-curtain.in .cp-curtain-line{transform:scaleX(1)}
 @media(prefers-reduced-motion:reduce){.cp-splash,.cp-curtain,.cp-splash-inner,.cp-curtain-inner{transition-duration:.01ms;animation:none}.cp-splash-mark,.cp-splash-bar i{animation:none}}
+
+.cp-splash-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.5;-webkit-mask-image:radial-gradient(115% 115% at 50% 45%,#000 40%,transparent 78%);mask-image:radial-gradient(115% 115% at 50% 45%,#000 40%,transparent 78%);animation:cp-art-drift 9s var(--cp-ease) infinite alternate}
+.cp-curtain-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.42;-webkit-mask-image:radial-gradient(120% 120% at 50% 42%,#000 35%,transparent 80%);mask-image:radial-gradient(120% 120% at 50% 42%,#000 35%,transparent 80%)}
+.cp-curtain-inner{position:relative}
+@keyframes cp-art-drift{from{transform:scale(1.02) translateY(0)}to{transform:scale(1.09) translateY(-14px)}}
+@media(prefers-reduced-motion:reduce){.cp-splash-art{animation:none}}
 </style>
