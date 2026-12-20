@@ -268,12 +268,13 @@ defineExpose({
 </script>
 
 <style scoped>
+/* 阶段3（分享/paste）：仅样式引用 --cp-* token，模板/脚本未改；无属性选择器。 */
 .form-input {
   width: 100%;
   max-width: 100%;
   padding: 0.5rem;
   border-width: 1px;
-  border-radius: 0.375rem;
+  border-radius: var(--cp-radius);
 }
 
 .form-label {
@@ -292,14 +293,14 @@ defineExpose({
   justify-content: center;
   padding: 0.5rem 1rem;
   font-weight: 500;
-  border-radius: 0.375rem;
-  background-color: v-bind('props.darkMode ? "#3b82f6" : "#2563eb"');
+  border-radius: var(--cp-radius);
+  background: var(--cp-brand-grad);
   color: white;
-  transition: background-color 0.2s;
+  transition: background-color var(--cp-dur-fast) var(--cp-ease);
 }
 
 .btn-primary:hover {
-  background-color: v-bind('props.darkMode ? "#2563eb" : "#1d4ed8"');
+  filter: brightness(1.06);
 }
 
 .btn-primary:disabled {
@@ -319,4 +320,10 @@ defineExpose({
     margin-bottom: 0.75rem;
   }
 }
+.editor-form{color:var(--cp-text)}
+.form-input{background:var(--cp-input-bg);border:1px solid var(--cp-input-border);color:var(--cp-text);border-radius:var(--cp-radius-sm);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+.form-input:focus{outline:none;border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
+.form-label{color:var(--cp-text-2);font-weight:600}
+button{transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+button:active{transform:scale(.98)}
 </style>

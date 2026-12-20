@@ -734,3 +734,15 @@ onUnmounted(() => {
   }
 });
 </script>
+
+<style scoped>
+/* 阶段3（分享/paste）：仅样式引用 --cp-* token，模板/脚本未改；无属性选择器。 */
+.file-info-container{color:var(--cp-text)}
+.file-icon{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:var(--cp-radius);box-shadow:inset 0 1px 0 var(--cp-glass)}
+.file-remark,.metadata-item{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:var(--cp-radius);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+.file-remark:hover,.metadata-item:hover{border-color:var(--cp-border)}
+.iframe-preview-container{background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-1);border-radius:var(--cp-radius-lg);overflow:hidden}
+.file-header h1{letter-spacing:-.02em;overflow-wrap:anywhere}
+a,button{transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+a:focus-visible,button:focus-visible{box-shadow:var(--cp-ring)}
+</style>

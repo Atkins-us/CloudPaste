@@ -564,4 +564,34 @@ const storageBackendBadgeTitle = computed(() => {
     opacity: 1;
   }
 }
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.file-item{border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item:hover{background:var(--cp-track);border-color:var(--cp-border)}
+.file-item__checkbox{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__icon{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__info{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__name{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__name-text{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__backend-badge{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:99px;transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__size-mobile{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__meta-marker{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:99px;transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__size{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__time{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__actions{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__actions-inner{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__action-btn{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item--selected{border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
+.file-item--light{transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item--dark{transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item--context-highlight{border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
+.file-item--entering{transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__name--ellipsis{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__name--scroll{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__name--wrap{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__backend-badge--lfs{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:99px;transition:all var(--cp-dur-fast) var(--cp-ease)}
+.file-item__backend-badge--xet{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:99px;transition:all var(--cp-dur-fast) var(--cp-ease)}
+.bg-gray-700{background:rgba(255,255,255,.07);border-color:rgba(165,180,252,.14)}
+.border-gray-300{border-color:var(--cp-border-soft)}
 </style>

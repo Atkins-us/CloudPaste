@@ -66,4 +66,16 @@ const currentPageTitle = computed(() => {
 
 <style scoped>
 /* 组件特定样式 */
+
+/* 阶段4：设计 token 统一（玻璃/过渡色/缓动/圆角） */
+.bg-white{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.bg-gray-800{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.border-gray-200{border-color:var(--cp-border)}
+.border-gray-700{border-color:var(--cp-border)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-500{color:var(--cp-text-2)}
+.text-gray-300{color:var(--cp-text-2)}
+.hover\:text-gray-900:hover{color:var(--cp-text)}
+.hover\:text-white:hover{color:var(--cp-text)}
+.rounded-md{border-radius:var(--cp-radius-sm)}
 </style>

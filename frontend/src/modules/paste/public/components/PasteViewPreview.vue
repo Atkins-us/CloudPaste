@@ -840,32 +840,33 @@ const openSvgInExternalBrowser = (svgContent) => {
 </template>
 
 <style scoped>
+/* 阶段3（分享/paste）：仅样式引用 --cp-* token，模板/脚本未改；无属性选择器。 */
 /* Vditor预览样式定制 */
 /* 这些样式会被应用到Vditor渲染的内容上，使其更美观并适应暗色/亮色模式 */
 :deep(.vditor-reset) {
   font-size: 16px;
   line-height: 1.7;
   padding: 0.5rem;
-  transition: all 0.3s ease; /* 增加所有属性的过渡效果 */
-  color: v-bind('props.darkMode ? "#d4d4d4" : "#374151"'); /* 显式设置文本颜色 */
-  background-color: v-bind('props.darkMode ? "transparent" : "transparent"'); /* 确保背景透明 */
+  transition: color var(--cp-dur) var(--cp-ease), background-color var(--cp-dur) var(--cp-ease); /* 增加所有属性的过渡效果 */
+  color: var(--cp-text); /* 显式设置文本颜色 */
+  background-color: transparent; /* 确保背景透明 */
 }
 
 /* 确保暗色模式下的特定样式 */
 :deep(.vditor-reset--dark) {
-  color: #d4d4d4;
+  color: var(--cp-text);
   background-color: transparent;
 }
 
 /* 确保亮色模式下的特定样式 */
 :deep(.vditor-reset--light) {
-  color: #374151;
+  color: var(--cp-text);
   background-color: transparent;
 }
 
 /* 标题样式 */
 :deep(.vditor-reset h1, .vditor-reset h2) {
-  border-bottom: 1px solid v-bind('props.darkMode ? "#30363d" : "#e5e7eb"');
+  border-bottom: 1px solid var(--cp-border-soft);
   padding-bottom: 0.3em;
   margin-top: 1.8em;
   margin-bottom: 1em;
@@ -893,29 +894,29 @@ const openSvgInExternalBrowser = (svgContent) => {
 
 /* 行内代码样式 */
 :deep(.vditor-reset code:not(.hljs)) {
-  background-color: v-bind('props.darkMode ? "#252526" : "#f3f4f6"');
-  color: v-bind('props.darkMode ? "#ce9178" : "#ef4444"');
+  background-color: var(--cp-track);
+  color: var(--cp-brand-2);
   padding: 0.2em 0.4em;
-  border-radius: 3px;
+  border-radius: var(--cp-radius-sm);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 /* 引用块样式 */
 :deep(.vditor-reset blockquote) {
-  border-left: 4px solid v-bind('props.darkMode ? "#4b5563" : "#e5e7eb"');
+  border-left: 4px solid var(--cp-border);
   padding: 0.5em 1em;
   margin-left: 0;
   margin-right: 0;
   margin-top: 1em;
   margin-bottom: 1em;
-  color: v-bind('props.darkMode ? "#9ca3af" : "#6b7280"');
-  background-color: v-bind('props.darkMode ? "#1a1a1a" : "#f9fafb"');
-  border-radius: 0.25rem;
+  color: var(--cp-text-2);
+  background-color: var(--cp-track);
+  border-radius: var(--cp-radius-sm);
 }
 
 /* 链接样式 */
 :deep(.vditor-reset a) {
-  color: v-bind('props.darkMode ? "#3b82f6" : "#2563eb"');
+  color: var(--cp-brand-1);
   text-decoration: none;
 }
 
@@ -937,26 +938,26 @@ const openSvgInExternalBrowser = (svgContent) => {
 }
 
 :deep(.vditor-reset table th, .vditor-reset table td) {
-  border: 1px solid v-bind('props.darkMode ? "#30363d" : "#e5e7eb"');
+  border: 1px solid var(--cp-border-soft);
   padding: 0.6em 1em;
 }
 
 :deep(.vditor-reset table th) {
-  background-color: v-bind('props.darkMode ? "#252526" : "#f3f4f6"');
+  background-color: var(--cp-track);
   font-weight: 600;
-  color: v-bind('props.darkMode ? "#e2e8f0" : "#374151"');
+  color: var(--cp-text);
 }
 
 :deep(.vditor-reset table td) {
-  background-color: v-bind('props.darkMode ? "#1e1e1e" : "#ffffff"');
+  background-color: var(--cp-surface-solid);
 }
 
 :deep(.vditor-reset table tr:nth-child(even) td) {
-  background-color: v-bind('props.darkMode ? "#252526" : "#f9fafb"');
+  background-color: var(--cp-track);
 }
 
 :deep(.vditor-reset table tr:hover td) {
-  background-color: v-bind('props.darkMode ? "#2c2c2d" : "#f3f4f6"');
+  background-color: var(--cp-track);
 }
 
 /* 代码块样式 */
@@ -1008,7 +1009,7 @@ const openSvgInExternalBrowser = (svgContent) => {
 :deep(.vditor-reset img) {
   max-width: 100%;
   margin: 1.25em 0;
-  border-radius: 0.25rem;
+  border-radius: var(--cp-radius-sm);
 }
 
 /* 图表样式固定 - 不受暗色模式影响 */
@@ -1022,7 +1023,7 @@ const openSvgInExternalBrowser = (svgContent) => {
 :deep(.language-mermaid) {
   background-color: white !important;
   padding: 10px !important;
-  border-radius: 4px !important;
+  border-radius: var(--cp-radius-sm) !important;
   border: 1px solid #e5e7eb !important;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
 }
@@ -1031,7 +1032,7 @@ const openSvgInExternalBrowser = (svgContent) => {
 :deep(.language-flow) {
   background-color: white !important;
   padding: 10px !important;
-  border-radius: 4px !important;
+  border-radius: var(--cp-radius-sm) !important;
   border: 1px solid #e5e7eb !important;
 }
 
@@ -1039,7 +1040,7 @@ const openSvgInExternalBrowser = (svgContent) => {
 :deep(.language-plantuml) {
   background-color: white !important;
   padding: 10px !important;
-  border-radius: 4px !important;
+  border-radius: var(--cp-radius-sm) !important;
   border: 1px solid #e5e7eb !important;
 }
 
@@ -1047,7 +1048,7 @@ const openSvgInExternalBrowser = (svgContent) => {
 :deep(.language-gantt) {
   background-color: white !important;
   padding: 10px !important;
-  border-radius: 4px !important;
+  border-radius: var(--cp-radius-sm) !important;
   border: 1px solid #e5e7eb !important;
 }
 
@@ -1064,15 +1065,15 @@ const openSvgInExternalBrowser = (svgContent) => {
   color: inherit;
   padding: 4px;
   margin-right: 8px;
-  border-radius: 4px;
+  border-radius: var(--cp-radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.2s;
+  transition: background-color var(--cp-dur-fast) var(--cp-ease);
 }
 
 :deep(.code-block-preview-button:hover) {
-  background-color: v-bind('props.darkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.05)"');
+  background-color: var(--cp-track);
 }
 
 :deep(.code-block-preview-button svg) {
@@ -1160,35 +1161,35 @@ const openSvgInExternalBrowser = (svgContent) => {
 /* 确保任务列表项交互状态更明显 */
 :deep(.vditor-reset ul li[data-task-checked="true"]) {
   text-decoration: line-through;
-  color: v-bind('props.darkMode ? "#6b7280" : "#9ca3af"');
+  color: var(--cp-text-2);
 }
 
 :deep(.vditor-reset ul li input[type="checkbox"]:hover),
 :deep(.vditor-reset ul li input[type="checkbox"]:focus) {
-  outline: 1px solid v-bind('props.darkMode ? "#3b82f6" : "#2563eb"');
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+  outline: 1px solid var(--cp-brand-1);
+  box-shadow: var(--cp-ring);
 }
 
 /* 确保任务列表在暗色模式下有正确的颜色 */
 :deep(.vditor-reset--dark ul li input[type="checkbox"]) {
-  background-color: #1e1e1e;
-  border-color: #4b5563;
+  background-color: var(--cp-input-bg);
+  border-color: var(--cp-input-border);
 }
 
 :deep(.vditor-reset--light ul li input[type="checkbox"]) {
-  background-color: #ffffff;
-  border-color: #d1d5db;
+  background-color: var(--cp-input-bg);
+  border-color: var(--cp-input-border);
 }
 
 /* 代码块折叠功能相关样式 */
 :deep(.code-block-collapsible) {
   width: 100%;
   margin: 1.25em 0;
-  border-radius: 0.375rem;
+  border-radius: var(--cp-radius);
   overflow: hidden;
-  border: 1px solid v-bind('props.darkMode ? "#30363d" : "#e5e7eb"');
-  background-color: v-bind('props.darkMode ? "#1a1a1a" : "#f8f9fa"');
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  border: 1px solid var(--cp-border-soft);
+  background-color: var(--cp-track);
+  box-shadow: var(--cp-elev-1);
 }
 
 :deep(.code-block-summary) {
@@ -1199,19 +1200,19 @@ const openSvgInExternalBrowser = (svgContent) => {
   font-size: 0.875rem;
   cursor: pointer;
   user-select: none;
-  border-bottom: 1px solid v-bind('props.darkMode ? "#30363d" : "#e5e7eb"');
-  background-color: v-bind('props.darkMode ? "#252526" : "#f1f3f5"');
-  color: v-bind('props.darkMode ? "#e2e8f0" : "#4b5563"');
+  border-bottom: 1px solid var(--cp-border-soft);
+  background-color: var(--cp-track);
+  color: var(--cp-text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 :deep(.code-block-summary:hover) {
-  background-color: v-bind('props.darkMode ? "#2c2c2d" : "#e9ecef"');
+  background-color: var(--cp-track);
 }
 
 :deep(.code-block-language) {
   font-weight: 600;
-  color: v-bind('props.darkMode ? "#3b82f6" : "#2563eb"');
+  color: var(--cp-brand-1);
 }
 
 :deep(.code-block-info) {
@@ -1222,7 +1223,7 @@ const openSvgInExternalBrowser = (svgContent) => {
 
 :deep(.code-block-line-info) {
   font-size: 0.75rem;
-  color: v-bind('props.darkMode ? "#9ca3af" : "#6b7280"');
+  color: var(--cp-text-2);
   opacity: 0.8;
 }
 
@@ -1240,7 +1241,7 @@ const openSvgInExternalBrowser = (svgContent) => {
 :deep(.code-block-collapse-hint) {
   display: flex;
   align-items: center;
-  transition: transform 0.2s ease;
+  transition: transform var(--cp-dur-fast) var(--cp-ease);
 }
 
 :deep(.code-block-collapsible[open] .code-block-collapse-hint) {
@@ -1261,16 +1262,16 @@ const openSvgInExternalBrowser = (svgContent) => {
 }
 
 :deep(.code-block-collapsible pre::-webkit-scrollbar-track) {
-  background: v-bind('props.darkMode ? "#1e1e1e" : "#f1f1f1"');
+  background: var(--cp-track);
 }
 
 :deep(.code-block-collapsible pre::-webkit-scrollbar-thumb) {
-  background-color: v-bind('props.darkMode ? "#4b5563" : "#c1c9d6"');
-  border-radius: 4px;
+  background-color: var(--cp-border);
+  border-radius: var(--cp-radius-sm);
 }
 
 :deep(.code-block-collapsible pre::-webkit-scrollbar-thumb:hover) {
-  background-color: v-bind('props.darkMode ? "#6b7280" : "#a1a9b6"');
+  background-color: var(--cp-text-2);
 }
 
 /* 移动端适配 */
@@ -1294,7 +1295,7 @@ const openSvgInExternalBrowser = (svgContent) => {
 .plain-text-container pre {
   font-size: 16px;
   line-height: 1.7;
-  transition: all 0.3s ease;
+  transition: color var(--cp-dur) var(--cp-ease), background-color var(--cp-dur) var(--cp-ease);
   background-color: transparent;
 }
 
@@ -1320,4 +1321,11 @@ const openSvgInExternalBrowser = (svgContent) => {
     padding: 1rem;
   }
 }
+.paste-view-preview{color:var(--cp-text)}
+.plain-text-container{background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-1);border-radius:var(--cp-radius-lg);overflow:auto}
+:deep(.vditor-reset blockquote){border-left-color:var(--cp-brand-1);background:var(--cp-track);border-radius:0 var(--cp-radius) var(--cp-radius) 0}
+:deep(.vditor-reset code:not(.hljs)){background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:var(--cp-radius-sm)}
+:deep(.vditor-reset a){color:var(--cp-brand-1);transition:color var(--cp-dur-fast) var(--cp-ease)}
+:deep(.vditor-reset img){border-radius:var(--cp-radius);box-shadow:var(--cp-elev-1)}
+:deep(.code-block-collapsible){border-color:var(--cp-border);background:var(--cp-surface);border-radius:var(--cp-radius);box-shadow:var(--cp-elev-1)}
 </style>

@@ -987,4 +987,28 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 组件特有样式 */
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.bg-white{background:var(--cp-surface);border-color:var(--cp-border);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-800{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border-color:rgba(165,180,252,.18);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-700{background:rgba(255,255,255,.07);border-color:rgba(165,180,252,.14)}
+.bg-gray-200{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border-soft)}
+.border-gray-700{border-color:rgba(255,255,255,.09)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-100{color:#f5f5f7}
+.shadow-xl{box-shadow:var(--cp-elev-2)}
+.rounded-md{border-radius:var(--cp-radius)}
+.rounded-lg{border-radius:var(--cp-radius-lg)}
+.bg-blue-600{background:var(--cp-brand-grad);color:#fff}
+.hover\:bg-gray-200:hover{background:var(--cp-track)}
+.hover\:bg-gray-700:hover{background:rgba(255,255,255,.08)}
+.hover\:bg-blue-700:hover{filter:brightness(1.06)}
+.bg-black{background:var(--cp-mask);backdrop-filter:blur(10px) saturate(1.3)}
+:deep(.uppy-Dashboard-inner){border-radius:var(--cp-radius-xl);background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(20px) saturate(1.5);box-shadow:var(--cp-elev-2)}
+:deep(.uppy-Dashboard-AddFiles){border-radius:var(--cp-radius-lg);border-color:var(--cp-border)}
+:deep(.uppy-StatusBar){border-radius:0 0 var(--cp-radius-xl) var(--cp-radius-xl);background:var(--cp-glass)}
+:deep(.uppy-c-btn-primary){background:var(--cp-brand-grad);border-radius:var(--cp-radius-sm);transition:filter var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease)}
+:deep(.uppy-c-btn-primary:hover){filter:brightness(1.06)}
 </style>

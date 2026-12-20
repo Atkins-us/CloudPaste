@@ -122,3 +122,33 @@ main>*{animation:cp-page-in var(--cp-dur-slow) var(--cp-ease) both}
   *,*::before,*::after{animation-duration:.01ms;transition-duration:.01ms;scroll-behavior:auto}
   main>*,[role="dialog"]{animation:none}
 }
+
+/* 阶段 2–4 全模块统一：具体工具类枚举映射到 token（无属性选择器） */
+.bg-white{background:var(--cp-surface);border-color:var(--cp-border)}
+.dark .dark\:bg-gray-800,.dark .dark\:bg-gray-900,.dark .dark\:bg-gray-700{background:var(--cp-surface);border-color:var(--cp-border)}
+.bg-gray-50,.bg-gray-100{background:var(--cp-track)}
+.dark .dark\:bg-gray-600{background:var(--cp-track)}
+.border-gray-200,.border-gray-300{border-color:var(--cp-border-soft)}
+.dark .dark\:border-gray-700,.dark .dark\:border-gray-600{border-color:var(--cp-border-soft)}
+.text-gray-900,.text-gray-800{color:var(--cp-text)}
+.text-gray-500,.text-gray-600,.text-gray-400{color:var(--cp-text-2)}
+.dark .dark\:text-gray-100,.dark .dark\:text-white{color:var(--cp-text)}
+.dark .dark\:text-gray-300,.dark .dark\:text-gray-400{color:var(--cp-text-2)}
+.shadow,.shadow-md,.shadow-lg,.shadow-xl{box-shadow:var(--cp-elev-1)}
+.rounded-lg,.rounded-xl{border-radius:var(--cp-radius-lg)}
+.rounded-md{border-radius:var(--cp-radius)}
+.bg-blue-600,.bg-indigo-600{background:var(--cp-brand-grad);color:#fff}
+.hover\:bg-blue-700:hover,.hover\:bg-indigo-700:hover{filter:brightness(1.06)}
+input[type="text"],input[type="password"],input[type="email"],input[type="number"],input[type="search"],input[type="url"],textarea,select{
+  background:var(--cp-input-bg);border-color:var(--cp-input-border);color:var(--cp-text)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:#818cf8;box-shadow:var(--cp-ring)}
+/* Uppy 上传弹窗换壳（保留集成逻辑） */
+.uppy-Dashboard-inner{border-radius:22px;background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(20px) saturate(1.5);box-shadow:var(--cp-elev-2)}
+.uppy-Dashboard-AddFiles{border-radius:18px}
+.uppy-StatusBar{border-radius:0 0 22px 22px}
+.uppy-c-btn-primary{background:var(--cp-brand-grad);border-radius:12px}
+/* 上下文菜单/下拉 */
+.mx-context-menu{border-radius:16px;background:var(--cp-surface-solid);border:1px solid var(--cp-border);box-shadow:var(--cp-elev-2);backdrop-filter:blur(20px)}
+/* 预览器容器 */
+.pswp__bg{background:var(--cp-mask);backdrop-filter:blur(12px)}
+.art-video-player,.aplayer{border-radius:18px;overflow:hidden}

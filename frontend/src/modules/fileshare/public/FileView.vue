@@ -329,3 +329,14 @@ watch(
   }
 );
 </script>
+
+<style scoped>
+/* 阶段3（分享/paste）：仅样式引用 --cp-* token，模板/脚本未改；无属性选择器。 */
+.file-view-container{color:var(--cp-text);animation:cp3-in var(--cp-dur-slow) var(--cp-ease) both}
+@keyframes cp3-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.file-view-container a{transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+.error-container,.success-container{background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-1);border-radius:var(--cp-radius-lg);padding-left:1.5rem;padding-right:1.5rem}
+.error-container a,.success-container a{background:var(--cp-brand-grad);border-radius:var(--cp-radius);box-shadow:0 10px 28px rgba(99,102,241,.35)}
+.error-container a:hover{transform:translateY(-1px);filter:brightness(1.06)}
+.border-b{border-color:var(--cp-border-soft)}
+</style>

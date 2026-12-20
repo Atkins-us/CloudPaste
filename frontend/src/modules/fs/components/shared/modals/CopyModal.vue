@@ -732,4 +732,40 @@ const confirmCopy = async () => {
 .folder-loading {
   @apply py-1 text-xs text-gray-500 dark:text-gray-400 flex items-center;
 }
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.file-tree{transition:all var(--cp-dur-fast) var(--cp-ease)}
+.tree-item{border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.tree-item:hover{background:var(--cp-track);border-color:var(--cp-border)}
+.folder-item{border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.folder-item:hover{background:var(--cp-track);border-color:var(--cp-border)}
+.directory-item{border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.directory-item:hover{background:var(--cp-track);border-color:var(--cp-border)}
+.folder-toggle{transition:all var(--cp-dur-fast) var(--cp-ease)}
+.folder-icon{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.folder-children{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.folder-loading{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.bg-white{background:var(--cp-surface);border-color:var(--cp-border);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-700{background:rgba(255,255,255,.07);border-color:rgba(165,180,252,.14)}
+.bg-gray-600{background:rgba(255,255,255,.10)}
+.bg-gray-100{background:var(--cp-track)}
+.bg-gray-200{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border-soft)}
+.border-gray-300{border-color:var(--cp-border-soft)}
+.border-gray-700{border-color:rgba(255,255,255,.09)}
+.border-gray-600{border-color:rgba(255,255,255,.09)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-100{color:#f5f5f7}
+.shadow-lg{box-shadow:var(--cp-elev-1)}
+.shadow-xl{box-shadow:var(--cp-elev-2)}
+.rounded-md{border-radius:var(--cp-radius)}
+.rounded-lg{border-radius:var(--cp-radius-lg)}
+.bg-blue-600{background:var(--cp-brand-grad);color:#fff}
+.hover\:bg-gray-100:hover{background:var(--cp-track)}
+.hover\:bg-gray-200:hover{background:var(--cp-track)}
+.hover\:bg-gray-600:hover{background:rgba(255,255,255,.10)}
+.hover\:bg-gray-700:hover{background:rgba(255,255,255,.08)}
+.hover\:bg-blue-700:hover{filter:brightness(1.06)}
+.bg-black{background:var(--cp-mask);backdrop-filter:blur(10px) saturate(1.3)}
 </style>

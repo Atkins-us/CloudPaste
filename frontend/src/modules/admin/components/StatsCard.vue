@@ -35,3 +35,15 @@ defineProps({
   }
 })
 </script>
+
+<style scoped>
+/* 阶段4：设计 token 统一（玻璃/过渡色/缓动/圆角） */
+.bg-white{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.border-gray-200{border-color:var(--cp-border)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-500{color:var(--cp-text-2)}
+.text-gray-400{color:var(--cp-text-2)}
+.rounded-lg{border-radius:var(--cp-radius)}
+.shadow-sm{box-shadow:var(--cp-elev-1)}
+.hover\:shadow-md:hover{box-shadow:var(--cp-elev-2)}
+</style>

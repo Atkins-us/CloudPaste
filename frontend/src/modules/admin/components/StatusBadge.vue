@@ -56,3 +56,9 @@ const badgeClass = computed(() => {
   return `${baseClass} ${colorClass}`
 })
 </script>
+
+<style scoped>
+/* 阶段4：设计 token 统一（玻璃/过渡色/缓动/圆角） */
+.bg-gray-100{background:var(--cp-track)}
+.text-gray-800{color:var(--cp-text)}
+</style>

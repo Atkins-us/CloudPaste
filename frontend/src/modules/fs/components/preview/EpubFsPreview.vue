@@ -103,3 +103,10 @@ const currentIframeProviders = computed(() => {
   return { [opt.key]: opt.url };
 });
 </script>
+
+<style scoped>
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.epub-fs-preview{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+</style>

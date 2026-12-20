@@ -903,6 +903,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* 阶段3（分享/paste）：仅样式引用 --cp-* token，模板/脚本未改；无属性选择器。 */
 /* 主容器样式 */
 .paste-view {
   min-height: 500px;
@@ -921,4 +922,15 @@ onBeforeUnmount(() => {
     min-height: 600px;
   }
 }
+.paste-view{color:var(--cp-text);animation:cp3-in var(--cp-dur-slow) var(--cp-ease) both}
+@keyframes cp3-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.border-b{border-color:var(--cp-border-soft)}
+.error-container{background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-1);border-radius:var(--cp-radius-lg);padding-left:1.5rem;padding-right:1.5rem}
+input,select,textarea{background:var(--cp-input-bg);border:1px solid var(--cp-input-border);color:var(--cp-text);border-radius:var(--cp-radius-sm);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
+button,a{border-radius:var(--cp-radius-sm);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+button:hover{transform:translateY(-1px)}
+button:active{transform:scale(.98)}
+.bg-blue-600,.bg-indigo-600,.bg-primary-600{background:var(--cp-brand-grad);color:#fff;box-shadow:0 10px 28px rgba(99,102,241,.32)}
+.bg-gray-100{background:var(--cp-track);border:1px solid var(--cp-border-soft)}
 </style>

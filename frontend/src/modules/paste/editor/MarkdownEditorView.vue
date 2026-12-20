@@ -453,6 +453,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* 阶段3（分享/paste）：仅样式引用 --cp-* token，模板/脚本未改；无属性选择器。 */
 .editor-container {
   min-height: 700px;
   box-sizing: border-box; /* 确保内边距不增加元素实际宽度 */
@@ -490,7 +491,7 @@ onUnmounted(() => {
   max-width: 100%;
   padding: 0.5rem;
   border-width: 1px;
-  border-radius: 0.375rem;
+  border-radius: var(--cp-radius);
 }
 
 .form-label {
@@ -513,7 +514,7 @@ onUnmounted(() => {
 
 /* 应用动画到分享链接区域 */
 .mt-4 {
-  animation: slideDown 0.25s ease-out;
+  animation: slideDown var(--cp-dur) var(--cp-ease);
 }
 
 .btn-primary {
@@ -522,14 +523,14 @@ onUnmounted(() => {
   justify-content: center;
   padding: 0.5rem 1rem;
   font-weight: 500;
-  border-radius: 0.375rem;
-  background-color: v-bind('props.darkMode ? "#3b82f6" : "#2563eb"');
+  border-radius: var(--cp-radius);
+  background: var(--cp-brand-grad);
   color: white;
-  transition: background-color 0.2s;
+  transition: background-color var(--cp-dur-fast) var(--cp-ease);
 }
 
 .btn-primary:hover {
-  background-color: v-bind('props.darkMode ? "#2563eb" : "#1d4ed8"');
+  filter: brightness(1.06);
 }
 
 .btn-primary:disabled {
@@ -539,8 +540,8 @@ onUnmounted(() => {
 
 /* 分享链接样式 */
 .share-link-box {
-  animation: fadeIn 0.3s ease-out;
-  border: 1px solid v-bind('props.darkMode ? "rgba(75, 85, 99, 0.3)" : "rgba(229, 231, 235, 0.8)"');
+  animation: fadeIn var(--cp-dur) var(--cp-ease);
+  border: 1px solid var(--cp-border);
 }
 
 .link-text {
@@ -567,12 +568,19 @@ onUnmounted(() => {
 /* 复制格式菜单样式 */
 #copyFormatMenu {
   min-width: 180px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  transition: opacity 0.2s ease-in-out, transform 0.2s ease-in-out;
+  box-shadow: var(--cp-elev-2);
+  transition: opacity var(--cp-dur-fast) var(--cp-ease), transform var(--cp-dur-fast) var(--cp-ease);
   transform-origin: top left;
 }
 
 #copyFormatMenu div {
-  transition: background-color 0.15s ease-in-out;
+  transition: background-color var(--cp-dur-fast) var(--cp-ease);
 }
+.editor-container{color:var(--cp-text);animation:cp3-in var(--cp-dur-slow) var(--cp-ease) both}
+@keyframes cp3-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.form-input{background:var(--cp-input-bg);border:1px solid var(--cp-input-border);color:var(--cp-text);border-radius:var(--cp-radius-sm);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+.form-input:focus{outline:none;border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
+.form-label{color:var(--cp-text-2);font-weight:600}
+.share-link-box{background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-1);border-radius:var(--cp-radius-lg);padding:1rem}
+#copyFormatMenu{background:var(--cp-surface-solid);border:1px solid var(--cp-border);border-radius:var(--cp-radius);box-shadow:var(--cp-elev-2);backdrop-filter:blur(18px) saturate(1.5)}
 </style>

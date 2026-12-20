@@ -641,7 +641,7 @@ const handleLogout = () => {
 <style scoped>
 .slide-enter-active,
 .slide-leave-active {
-  transition: all 0.3s ease-in-out;
+  transition: all 0.3s var(--cp-ease);
 }
 
 .slide-enter-from {
@@ -651,6 +651,40 @@ const handleLogout = () => {
 .slide-leave-to {
   transform: translateX(-100%);
 }
-.brand-mark-sm{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#6366f1,#a855f7 55%,#e879f9);display:grid;place-items:center;box-shadow:0 8px 20px rgba(99,102,241,.4);flex-shrink:0}
+.brand-mark-sm{width:34px;height:34px;border-radius:11px;background:var(--cp-brand-grad);display:grid;place-items:center;box-shadow:0 8px 20px rgba(99,102,241,.4);flex-shrink:0}
 .brand-mark-sm i{width:15px;height:15px;border-radius:5px;background:rgba(255,255,255,.94);box-shadow:inset 0 0 0 4px rgba(99,102,241,.3)}
+
+/* 阶段4：设计 token 统一（玻璃/过渡色/缓动/圆角） */
+.bg-white{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.bg-gray-800{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.bg-gray-900{background:var(--cp-surface-solid)}
+.bg-gray-100{background:var(--cp-track)}
+.hover\:bg-gray-50:hover{background:var(--cp-track)}
+.hover\:bg-gray-100:hover{background:var(--cp-track)}
+.hover\:bg-gray-700:hover{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border)}
+.border-gray-700{border-color:var(--cp-border)}
+.border-gray-600{border-color:var(--cp-border-soft)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-600{color:var(--cp-text-2)}
+.text-gray-500{color:var(--cp-text-2)}
+.text-gray-400{color:var(--cp-text-2)}
+.text-gray-300{color:var(--cp-text-2)}
+.text-primary-500{color:var(--cp-brand-1)}
+.hover\:text-gray-900:hover{color:var(--cp-text)}
+.hover\:text-white:hover{color:var(--cp-text)}
+.hover\:text-gray-200:hover{color:var(--cp-text)}
+.hover\:text-gray-700:hover{color:var(--cp-text)}
+.hover\:text-gray-300:hover{color:var(--cp-text)}
+.hover\:text-gray-500:hover{color:var(--cp-text)}
+.rounded-md{border-radius:var(--cp-radius-sm)}
+.shadow-sm{box-shadow:var(--cp-elev-1)}
+.shadow-md{box-shadow:var(--cp-elev-1)}
+.transition-all{transition-timing-function:var(--cp-ease)}
+.transition-colors{transition-timing-function:var(--cp-ease)}
+.transition-transform{transition-timing-function:var(--cp-ease)}
+.transition-opacity{transition-timing-function:var(--cp-ease)}
+.duration-200{transition-duration:var(--cp-dur-fast)}
+.duration-300{transition-duration:var(--cp-dur)}
+.focus\:ring-2:focus{box-shadow:var(--cp-ring)}
 </style>

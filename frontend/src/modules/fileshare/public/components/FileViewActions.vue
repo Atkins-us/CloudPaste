@@ -271,3 +271,16 @@ const deleteFile = async () => {
   }
 };
 </script>
+
+<style scoped>
+/* 阶段3（分享/paste）：仅样式引用 --cp-* token，模板/脚本未改；无属性选择器。 */
+.file-actions{color:var(--cp-text)}
+.action-button{border-radius:var(--cp-radius);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+.action-button:hover{transform:translateY(-1px);filter:brightness(1.05);box-shadow:var(--cp-elev-1)}
+.action-button:active{transform:scale(.98)}
+.action-button:focus-visible{box-shadow:var(--cp-ring)}
+.bg-blue-600,.bg-indigo-600{background:var(--cp-brand-grad);box-shadow:0 10px 28px rgba(99,102,241,.32)}
+.bg-gray-200{background:var(--cp-track);border:1px solid var(--cp-border-soft);color:var(--cp-text)}
+.fixed{background:var(--cp-mask);backdrop-filter:blur(10px) saturate(1.3)}
+.fixed .bg-white{background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-1);border-radius:var(--cp-radius-lg);box-shadow:var(--cp-elev-2)}
+</style>

@@ -334,3 +334,20 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+/* 阶段3（分享/paste）：仅样式引用 --cp-* token，模板/脚本未改；无属性选择器。 */
+.fixed.inset-0{background:var(--cp-mask);backdrop-filter:blur(10px) saturate(1.3);animation:cp3-fade var(--cp-dur) var(--cp-ease) both}
+@keyframes cp3-fade{from{opacity:0}to{opacity:1}}
+.relative.rounded-lg{background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-1);border-radius:var(--cp-radius-lg);border-radius:var(--cp-radius-xl);box-shadow:var(--cp-elev-2);color:var(--cp-text);animation:cp3-pop var(--cp-dur) var(--cp-ease) both}
+@keyframes cp3-pop{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+.border-b{border-color:var(--cp-border-soft)}
+.p-3.rounded-lg{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:var(--cp-radius)}
+button{border-radius:var(--cp-radius);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+button:hover{transform:translateY(-1px)}
+button:active{transform:scale(.98)}
+button:focus-visible{box-shadow:var(--cp-ring)}
+input,textarea{background:var(--cp-input-bg);border:1px solid var(--cp-input-border);color:var(--cp-text);border-radius:var(--cp-radius-sm);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+input:focus,textarea:focus{outline:none;border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
+img{border-radius:var(--cp-radius);border:1px solid var(--cp-border-soft)}
+</style>

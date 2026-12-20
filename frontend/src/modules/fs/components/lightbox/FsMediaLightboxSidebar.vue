@@ -371,3 +371,34 @@ onBeforeUnmount(() => {
   abortExif();
 });
 </script>
+
+<style scoped>
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.p-lightbox__sidebar{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-sidebar__toolbar{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-sidebar__close{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-sidebar__close-icon{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-sidebar__title{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-sidebar__content{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-sidebar__empty{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__list{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__item{border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.meta-title{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.meta-caption{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__divider{background:linear-gradient(90deg,transparent,var(--cp-border),transparent);border-color:transparent}
+.metadata__row{border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__row-icon{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__row-body{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.meta-value{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-sidebar__hint{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__section-title{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__map-container{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__map-iframe{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__map-actions{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__map-link{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__map-link-icon{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__map-fallback{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.metadata__map-fallback-text{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+</style>

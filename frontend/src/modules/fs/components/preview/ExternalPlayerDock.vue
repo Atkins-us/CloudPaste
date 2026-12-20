@@ -116,6 +116,23 @@
 .tooltip-fade-leave-to {
   opacity: 0;
 }
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.external-player-dock{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.dock-container{background:var(--cp-surface);border:1px solid var(--cp-border);border-radius:var(--cp-radius-lg);box-shadow:var(--cp-elev-1);backdrop-filter:blur(18px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.dock-item{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.dock-item:hover{background:var(--cp-track);border-color:var(--cp-border)}
+.dock-icon{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.tooltip-fade-enter-active{transition-timing-function:var(--cp-ease);transition-duration:var(--cp-dur)}
+.tooltip-fade-leave-active{transition-timing-function:var(--cp-ease);transition-duration:var(--cp-dur)}
+.bg-gray-800\/80{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border-color:rgba(165,180,252,.18);backdrop-filter:blur(18px) saturate(1.5)}
+.border-gray-700{border-color:rgba(255,255,255,.09)}
+.shadow-md{box-shadow:var(--cp-elev-1)}
+.shadow-xl{box-shadow:var(--cp-elev-2)}
+.rounded-lg{border-radius:var(--cp-radius-lg)}
+.rounded-xl{border-radius:var(--cp-radius-lg)}
+.rounded-2xl{border-radius:var(--cp-radius-xl)}
 </style>
 
 <script setup>

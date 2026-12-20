@@ -391,3 +391,18 @@ onBeforeUnmount(() => {
   cleanup();
 });
 </script>
+
+<style scoped>
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.p-lightbox{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.v-dialog--lightbox{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-lightbox__underlay{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-lightbox__container{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-lightbox__content{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-lightbox__pswp{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.sidebar-visible{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.slideshow-active{transition:all var(--cp-dur-fast) var(--cp-ease)}
+.is-zoomable{transition:all var(--cp-dur-fast) var(--cp-ease)}
+</style>

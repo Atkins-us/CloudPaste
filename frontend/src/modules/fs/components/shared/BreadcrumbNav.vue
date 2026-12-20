@@ -160,3 +160,15 @@ const prefetchRoot = () => {
   }
 };
 </script>
+
+<style scoped>
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.bg-gray-800{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border-color:rgba(165,180,252,.18);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-100{background:var(--cp-track)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-100{color:#f5f5f7}
+.rounded-md{border-radius:var(--cp-radius)}
+.hover\:bg-gray-100:hover{background:var(--cp-track)}
+</style>

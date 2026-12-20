@@ -201,4 +201,21 @@ const getWidth = (index) => preGeneratedWidths.value[index - 1] || '60%'
     animation: none;
   }
 }
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.skeleton-container{transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-item{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-item:hover{background:var(--cp-track);border-color:var(--cp-border)}
+.skeleton-icon{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-pulse{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-info{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-name{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-size-mobile{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-size{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-time{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-actions{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-action{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-item--dark{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.skeleton-item--light{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
 </style>

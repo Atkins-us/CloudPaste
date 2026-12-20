@@ -322,4 +322,25 @@ function handleSettings() {
 .speed-dial-item:active {
   transform: scale(0.92) !important;
 }
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.speed-dial-trigger{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.speed-dial-enter-active{transition-timing-function:var(--cp-ease);transition-duration:var(--cp-dur)}
+.speed-dial-leave-active{transition-timing-function:var(--cp-ease);transition-duration:var(--cp-dur)}
+.speed-dial-item{border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.speed-dial-item:hover{background:var(--cp-track);border-color:var(--cp-border)}
+.bg-white{background:var(--cp-surface);border-color:var(--cp-border);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-700{background:rgba(255,255,255,.07);border-color:rgba(165,180,252,.14)}
+.bg-gray-600{background:rgba(255,255,255,.10)}
+.bg-gray-50{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border-soft)}
+.text-gray-800{color:var(--cp-text)}
+.text-gray-100{color:#f5f5f7}
+.shadow-md{box-shadow:var(--cp-elev-1)}
+.shadow-lg{box-shadow:var(--cp-elev-1)}
+.bg-primary-600{background:var(--cp-brand-grad);color:#fff}
+.bg-primary-500{background:var(--cp-brand-grad);color:#fff}
+.hover\:bg-gray-50:hover{background:var(--cp-track)}
+.hover\:bg-gray-600:hover{background:rgba(255,255,255,.10)}
 </style>

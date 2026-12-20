@@ -324,3 +324,44 @@ const copyWebdavUrl = async () => {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 阶段4：设计 token 统一（玻璃/过渡色/缓动/圆角） */
+.bg-white{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.bg-gray-50{background:var(--cp-track)}
+.bg-gray-50\/50{background:var(--cp-track)}
+.bg-gray-100{background:var(--cp-track)}
+.bg-gray-800\/30{background:var(--cp-track)}
+.bg-gray-800\/50{background:var(--cp-track)}
+.bg-blue-50{background:var(--cp-track)}
+.bg-purple-50{background:var(--cp-track)}
+.bg-blue-500\/20{background:var(--cp-track)}
+.bg-purple-500\/20{background:var(--cp-track)}
+.bg-blue-600{background:var(--cp-brand-grad);box-shadow:var(--cp-elev-1)}
+.hover\:bg-blue-700:hover{filter:brightness(1.08)}
+.hover\:bg-gray-100:hover{background:var(--cp-track)}
+.hover\:bg-gray-700:hover{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border)}
+.border-gray-700{border-color:var(--cp-border)}
+.border-gray-100{border-color:var(--cp-border-soft)}
+.border-gray-300{border-color:var(--cp-border-soft)}
+.border-gray-600{border-color:var(--cp-border-soft)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-200{color:var(--cp-text)}
+.text-gray-700{color:var(--cp-text-2)}
+.text-gray-600{color:var(--cp-text-2)}
+.text-gray-500{color:var(--cp-text-2)}
+.text-gray-400{color:var(--cp-text-2)}
+.text-gray-300{color:var(--cp-text-2)}
+.text-blue-600{color:var(--cp-brand-1)}
+.text-blue-400{color:var(--cp-brand-1)}
+.text-purple-600{color:var(--cp-brand-2)}
+.text-purple-400{color:var(--cp-brand-2)}
+.rounded-lg{border-radius:var(--cp-radius)}
+.rounded-xl{border-radius:var(--cp-radius-lg)}
+.transition-all{transition-timing-function:var(--cp-ease)}
+.transition-colors{transition-timing-function:var(--cp-ease)}
+.focus\:ring-4:focus{box-shadow:var(--cp-ring)}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{background:var(--cp-input-bg);border-color:var(--cp-input-border);color:var(--cp-text);border-radius:var(--cp-radius-sm);transition:border-color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease)}
+input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{outline:none;border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
+</style>

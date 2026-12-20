@@ -98,3 +98,16 @@ const handleLogout = async () => {
   router.push({ name: "Home" });
 };
 </script>
+
+<style scoped>
+/* 阶段4：设计 token 统一（玻璃/过渡色/缓动/圆角） */
+.bg-white{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.bg-gray-800{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.bg-gray-900{background:var(--cp-surface-solid)}
+.bg-gray-100{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border)}
+.rounded-lg{border-radius:var(--cp-radius)}
+.transition-all{transition-timing-function:var(--cp-ease)}
+.duration-300{transition-duration:var(--cp-dur)}
+.h-screen{background:radial-gradient(60rem 40rem at 15% -10%,var(--cp-glow-a),transparent 60%),radial-gradient(50rem 36rem at 110% 0%,var(--cp-glow-b),transparent 55%),var(--cp-bg);color:var(--cp-text)}
+</style>

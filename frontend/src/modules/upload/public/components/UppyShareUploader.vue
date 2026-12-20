@@ -946,4 +946,30 @@ onBeforeUnmount(() => {
 .uppy-share-uploader select.form-input{padding-right:42px}
 .uppy-share-uploader .form-label{padding-left:2px;margin-bottom:7px}
 .uppy-share-uploader .form-group{min-width:0}
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.form-group{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.form-label{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.form-input{background:var(--cp-input-bg);border:1px solid var(--cp-input-border);border-radius:13px;color:var(--cp-text);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.form-input:focus{outline:none;border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
+.submit-section{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.btn-primary{background:var(--cp-brand-grad);color:#fff;border-radius:var(--cp-radius);box-shadow:0 8px 24px rgba(99,102,241,.32);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.saturate-50{transition:all var(--cp-dur-fast) var(--cp-ease)}
+.bg-white{background:var(--cp-surface);border-color:var(--cp-border);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-700{background:rgba(255,255,255,.07);border-color:rgba(165,180,252,.14)}
+.bg-gray-100{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border-soft)}
+.border-gray-300{border-color:var(--cp-border-soft)}
+.border-gray-700{border-color:rgba(255,255,255,.09)}
+.border-gray-600{border-color:rgba(255,255,255,.09)}
+.text-gray-900{color:var(--cp-text)}
+.rounded-md{border-radius:var(--cp-radius)}
+.bg-blue-600{background:var(--cp-brand-grad);color:#fff}
+.hover\:bg-blue-700:hover{filter:brightness(1.06)}
+:deep(.uppy-Dashboard-inner){border-radius:var(--cp-radius-xl);background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(20px) saturate(1.5);box-shadow:var(--cp-elev-2)}
+:deep(.uppy-Dashboard-AddFiles){border-radius:var(--cp-radius-lg);border-color:var(--cp-border)}
+:deep(.uppy-StatusBar){border-radius:0 0 var(--cp-radius-xl) var(--cp-radius-xl);background:var(--cp-glass)}
+:deep(.uppy-c-btn-primary){background:var(--cp-brand-grad);border-radius:var(--cp-radius-sm);transition:filter var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease)}
+:deep(.uppy-c-btn-primary:hover){filter:brightness(1.06)}
 </style>

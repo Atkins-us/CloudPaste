@@ -352,3 +352,19 @@ onMounted(() => {
     />
   </div>
 </template>
+
+<style scoped>
+/* 阶段4：设计 token 统一（玻璃/过渡色/缓动/圆角） */
+.bg-white{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.bg-blue-600{background:var(--cp-brand-grad);box-shadow:var(--cp-elev-1)}
+.hover\:bg-blue-700:hover{filter:brightness(1.08)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-500{color:var(--cp-text-2)}
+.text-gray-400{color:var(--cp-text-2)}
+.rounded-md{border-radius:var(--cp-radius-sm)}
+.rounded-lg{border-radius:var(--cp-radius)}
+.shadow-sm{box-shadow:var(--cp-elev-1)}
+.shadow-md{box-shadow:var(--cp-elev-1)}
+.transition-all{transition-timing-function:var(--cp-ease)}
+.duration-200{transition-duration:var(--cp-dur-fast)}
+</style>

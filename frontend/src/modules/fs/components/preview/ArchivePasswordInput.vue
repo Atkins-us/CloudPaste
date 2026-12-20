@@ -139,4 +139,22 @@ onMounted(async () => {
   max-width: 400px;
   margin: 0 auto;
 }
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.archive-password-container{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.bg-white{background:var(--cp-surface);border-color:var(--cp-border);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-800{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border-color:rgba(165,180,252,.18);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-700{background:rgba(255,255,255,.07);border-color:rgba(165,180,252,.14)}
+.bg-gray-50{background:var(--cp-track)}
+.border-gray-300{border-color:var(--cp-border-soft)}
+.border-gray-600{border-color:rgba(255,255,255,.09)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-800{color:var(--cp-text)}
+.shadow-lg{box-shadow:var(--cp-elev-1)}
+.rounded-md{border-radius:var(--cp-radius)}
+.rounded-lg{border-radius:var(--cp-radius-lg)}
+.bg-primary-600{background:var(--cp-brand-grad);color:#fff}
+.hover\:bg-gray-50:hover{background:var(--cp-track)}
+.hover\:bg-gray-700:hover{background:rgba(255,255,255,.08)}
 </style>

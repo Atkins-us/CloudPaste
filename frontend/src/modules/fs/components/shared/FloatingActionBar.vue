@@ -197,4 +197,20 @@ function handleClearSelection() {
   opacity: 0;
   transform: translateX(-50%) translateY(100px);
 }
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.slide-up-enter-active{transition-timing-function:var(--cp-ease);transition-duration:var(--cp-dur)}
+.slide-up-leave-active{transition-timing-function:var(--cp-ease);transition-duration:var(--cp-dur)}
+.bg-white\/95{background:var(--cp-surface);border-color:var(--cp-border);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-800\/95{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border-color:rgba(165,180,252,.18);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-700{background:rgba(255,255,255,.07);border-color:rgba(165,180,252,.14)}
+.bg-gray-600{background:rgba(255,255,255,.10)}
+.bg-gray-100{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border-soft)}
+.border-gray-700{border-color:rgba(255,255,255,.09)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-100{color:#f5f5f7}
+.hover\:bg-gray-100:hover{background:var(--cp-track)}
+.hover\:bg-gray-700:hover{background:rgba(255,255,255,.08)}
 </style>

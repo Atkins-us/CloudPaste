@@ -1250,3 +1250,29 @@ onMounted(async () => {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 阶段4：设计 token 统一（玻璃/过渡色/缓动/圆角） */
+.bg-white{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.bg-gray-800{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.bg-gray-100{background:var(--cp-track)}
+.bg-gray-700{background:var(--cp-track)}
+.hover\:bg-gray-600:hover{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border)}
+.border-gray-700{border-color:var(--cp-border)}
+.border-gray-300{border-color:var(--cp-border-soft)}
+.border-gray-600{border-color:var(--cp-border-soft)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-200{color:var(--cp-text)}
+.text-gray-700{color:var(--cp-text-2)}
+.text-gray-500{color:var(--cp-text-2)}
+.text-gray-400{color:var(--cp-text-2)}
+.rounded-md{border-radius:var(--cp-radius-sm)}
+.rounded-lg{border-radius:var(--cp-radius)}
+.transition-colors{transition-timing-function:var(--cp-ease)}
+.duration-200{transition-duration:var(--cp-dur-fast)}
+.placeholder-gray-400::placeholder{color:var(--cp-text-2)}
+.placeholder-gray-500::placeholder{color:var(--cp-text-2)}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{background:var(--cp-input-bg);border-color:var(--cp-input-border);color:var(--cp-text);border-radius:var(--cp-radius-sm);transition:border-color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease)}
+input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{outline:none;border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
+</style>

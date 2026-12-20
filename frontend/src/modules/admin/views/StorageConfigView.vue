@@ -827,7 +827,7 @@ onMounted(async () => {
 /* 连接信息项目样式 - 现代化设计 */
 .connection-info-item {
   padding: 0.5rem 0;
-  border-bottom: 1px solid rgba(128, 128, 128, 0.1);
+  border-bottom:1px solid var(--cp-border-soft);
 }
 
 .connection-info-item:last-child {
@@ -843,10 +843,10 @@ onMounted(async () => {
 .endpoint-url {
   font-family: monospace;
   padding: 0.25rem 0.5rem;
-  background-color: rgba(0, 0, 0, 0.03);
-  border-radius: 0.25rem;
+  background:var(--cp-track);
+  border-radius:var(--cp-radius-sm);
   margin-top: 0.125rem;
-  border-left: 2px solid rgba(59, 130, 246, 0.5);
+  border-left:2px solid var(--cp-brand-1);
 }
 
 /* 暗黑模式下的终端节点样式 */
@@ -856,4 +856,42 @@ onMounted(async () => {
   border-left-color: rgba(59, 130, 246, 0.7);
 }
 
+/* 阶段4：设计 token 统一（玻璃/过渡色/缓动/圆角） */
+.bg-white{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.bg-gray-800{background:var(--cp-surface);backdrop-filter:blur(18px) saturate(1.4)}
+.bg-gray-50{background:var(--cp-track)}
+.bg-gray-100{background:var(--cp-track)}
+.bg-gray-700{background:var(--cp-track)}
+.bg-blue-600\/20{background:var(--cp-track)}
+.bg-blue-600{background:var(--cp-brand-grad);box-shadow:var(--cp-elev-1)}
+.hover\:bg-blue-700:hover{filter:brightness(1.08)}
+.hover\:bg-gray-100:hover{background:var(--cp-track)}
+.hover\:bg-gray-600:hover{background:var(--cp-track)}
+.hover\:bg-gray-700:hover{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border)}
+.border-gray-700{border-color:var(--cp-border)}
+.border-gray-300{border-color:var(--cp-border-soft)}
+.border-gray-600{border-color:var(--cp-border-soft)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-800{color:var(--cp-text)}
+.text-gray-100{color:var(--cp-text)}
+.text-gray-200{color:var(--cp-text)}
+.text-gray-700{color:var(--cp-text-2)}
+.text-gray-600{color:var(--cp-text-2)}
+.text-gray-500{color:var(--cp-text-2)}
+.text-gray-400{color:var(--cp-text-2)}
+.text-gray-300{color:var(--cp-text-2)}
+.text-primary-500{color:var(--cp-brand-1)}
+.hover\:text-gray-200:hover{color:var(--cp-text)}
+.hover\:text-gray-500:hover{color:var(--cp-text)}
+.rounded-md{border-radius:var(--cp-radius-sm)}
+.rounded-lg{border-radius:var(--cp-radius)}
+.shadow-md{box-shadow:var(--cp-elev-1)}
+.shadow-lg{box-shadow:var(--cp-elev-2)}
+.transition-all{transition-timing-function:var(--cp-ease)}
+.transition-colors{transition-timing-function:var(--cp-ease)}
+.transition-transform{transition-timing-function:var(--cp-ease)}
+.duration-200{transition-duration:var(--cp-dur-fast)}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{background:var(--cp-input-bg);border-color:var(--cp-input-border);color:var(--cp-text);border-radius:var(--cp-radius-sm);transition:border-color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease)}
+input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{outline:none;border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
 </style>

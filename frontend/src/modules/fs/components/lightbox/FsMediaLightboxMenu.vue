@@ -85,3 +85,21 @@ watch(
 useEventListener(window, "resize", bump, { passive: true });
 useEventListener(window, "scroll", bump, { passive: true, capture: true });
 </script>
+
+<style scoped>
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.fs-media-lightbox-menu{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.p-lightbox-menu{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border:1px solid rgba(165,180,252,.18);border-radius:var(--cp-radius-lg);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(20px) saturate(1.5);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.action-menu{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.action-menu--lightbox{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.action-menu__item{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.action-download{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.action-menu__icon{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.action-menu__text{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.action-menu__shortcut{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:99px;transition:all var(--cp-dur-fast) var(--cp-ease)}
+.action-link{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.action-menu__divider{background:linear-gradient(90deg,transparent,var(--cp-border),transparent);border-color:transparent}
+.action-close{border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+</style>

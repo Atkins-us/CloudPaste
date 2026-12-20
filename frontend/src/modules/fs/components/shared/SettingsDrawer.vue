@@ -387,4 +387,31 @@ function handleClose() {
 .slider-thumb::-moz-range-thumb:hover {
   transform: scale(1.1);
 }
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.slider-thumb{background:var(--cp-track);border:1px solid var(--cp-border-soft);border-radius:var(--cp-radius-sm);transition:all var(--cp-dur-fast) var(--cp-ease)}
+.fade-enter-active{transition-timing-function:var(--cp-ease);transition-duration:var(--cp-dur)}
+.fade-leave-active{transition-timing-function:var(--cp-ease);transition-duration:var(--cp-dur)}
+.slide-right-enter-active{transition-timing-function:var(--cp-ease);transition-duration:var(--cp-dur)}
+.slide-right-leave-active{transition-timing-function:var(--cp-ease);transition-duration:var(--cp-dur)}
+.bg-white{background:var(--cp-surface);border-color:var(--cp-border);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-800{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));border-color:rgba(165,180,252,.18);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-700{background:rgba(255,255,255,.07);border-color:rgba(165,180,252,.14)}
+.bg-gray-600{background:rgba(255,255,255,.10)}
+.bg-gray-100{background:var(--cp-track)}
+.bg-gray-200{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border-soft)}
+.border-gray-300{border-color:var(--cp-border-soft)}
+.border-gray-700{border-color:rgba(255,255,255,.09)}
+.border-gray-600{border-color:rgba(255,255,255,.09)}
+.text-gray-900{color:var(--cp-text)}
+.text-gray-800{color:var(--cp-text)}
+.text-gray-100{color:#f5f5f7}
+.bg-primary-500{background:var(--cp-brand-grad);color:#fff}
+.hover\:bg-gray-100:hover{background:var(--cp-track)}
+.hover\:bg-gray-200:hover{background:var(--cp-track)}
+.hover\:bg-gray-600:hover{background:rgba(255,255,255,.10)}
+.hover\:bg-gray-700:hover{background:rgba(255,255,255,.08)}
+.bg-black{background:var(--cp-mask);backdrop-filter:blur(10px) saturate(1.3)}
 </style>

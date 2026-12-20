@@ -60,3 +60,16 @@ const basketTitle = computed(() => {
   });
 });
 </script>
+
+<style scoped>
+/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
+   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
+   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
+.bg-white{background:var(--cp-surface);border-color:var(--cp-border);backdrop-filter:blur(18px) saturate(1.5)}
+.bg-gray-50{background:var(--cp-track)}
+.border-gray-200{border-color:var(--cp-border-soft)}
+.shadow-md{box-shadow:var(--cp-elev-1)}
+.rounded-md{border-radius:var(--cp-radius)}
+.bg-primary-600{background:var(--cp-brand-grad);color:#fff}
+.hover\:bg-gray-50:hover{background:var(--cp-track)}
+</style>

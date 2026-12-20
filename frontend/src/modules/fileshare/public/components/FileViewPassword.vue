@@ -161,3 +161,14 @@ input:-webkit-autofill:focus {
   transition: background-color 5000s ease-in-out 0s;
 }
 </style>
+
+<style scoped>
+/* 阶段3（分享/paste）：仅样式引用 --cp-* token，模板/脚本未改；无属性选择器。 */
+.max-w-sm{background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-1);border-radius:var(--cp-radius-lg);color:var(--cp-text);animation:cp3-in var(--cp-dur-slow) var(--cp-ease) both}
+@keyframes cp3-in{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:none}}
+input{background:var(--cp-input-bg);border:1px solid var(--cp-input-border);color:var(--cp-text);border-radius:var(--cp-radius-sm);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+input:focus{outline:none;border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
+button{background:var(--cp-brand-grad);border-radius:var(--cp-radius);box-shadow:0 10px 28px rgba(99,102,241,.35);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
+button:hover{transform:translateY(-1px);filter:brightness(1.06)}
+button:active{transform:scale(.98)}
+</style>
