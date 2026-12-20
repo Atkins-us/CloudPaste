@@ -4,11 +4,11 @@
     <input type="file" ref="markdownImporter" accept=".md,.markdown,.mdown,.mkd" style="display: none" @change="importMarkdownFile" />
 
     <!-- 页面标题和模式切换 -->
-    <div class="header mb-4 border-b pb-2" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
-      <div class="flex justify-between items-center">
-        <h2 class="text-xl font-semibold" style="transition:opacity .3s">{{ isPlainTextMode ? $t("markdown.plainTextTitle", "纯文本编辑器") : $t("markdown.title") }}</h2>
+    <div class="header page-hero mb-4 border-b pb-2" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
+      <div class="hero-row flex justify-between items-center">
+        <h2 class="hero-title text-xl font-semibold" style="transition:opacity .3s">{{ isPlainTextMode ? $t("markdown.plainTextTitle", "纯文本编辑器") : $t("markdown.title") }}</h2>
         <button
-          class="px-2 py-1 text-sm rounded transition-colors"
+          class="mode-btn px-2 py-1 text-sm rounded transition-colors"
           :class="darkMode ? 'bg-gray-700 hover:bg-gray-600 text-gray-200' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'"
           @click="toggleEditorMode"
         >
@@ -28,7 +28,7 @@
     />
 
     <!-- 编辑器组件 -->
-    <div class="editor-wrapper">
+    <div class="editor-wrapper editor-card">
       <div class="flex flex-col md:flex-row gap-4">
         <VditorUnified
           ref="editorRef"
@@ -453,134 +453,121 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* 阶段3（分享/paste）：仅样式引用 --cp-* token，模板/脚本未改；无属性选择器。 */
-.editor-container {
-  min-height: 700px;
-  box-sizing: border-box; /* 确保内边距不增加元素实际宽度 */
+/* 大改版 B · 首页编辑器：大标题层级 + 编辑区玻璃大卡 + 大留白。
+   脚本逐字未动，模板仅加语义 class；只引用 --cp-* token；
+   统一缓动 cubic-bezier(.22,1,.36,1)；边界一律过渡色、无硬分割线。 */
+.editor-container{
+  --b-ease:cubic-bezier(.22,1,.36,1);
+  color:var(--cp-text);
+  max-width:76rem;
+  min-height:700px;
+  box-sizing:border-box;
+  padding-top:clamp(1.75rem,5vw,3.5rem) !important;
+  padding-bottom:clamp(2.5rem,6vw,4.5rem);
+  gap:clamp(1rem,2.6vw,1.6rem);
+  animation:b-page-in .6s var(--b-ease) both;
 }
-
-/* 移动端优化 */
-@media (max-width: 640px) {
-  .editor-container {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
-    width: 100%;
-    overflow-x: hidden;
-  }
-
-  .form-input,
-  .form-label {
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .form-group {
-    margin-bottom: 0.75rem;
-  }
-
-  /* 确保分享链接区域不溢出 */
-  .share-link-box {
-    max-width: 100%;
-    overflow-x: hidden;
-  }
+@keyframes b-page-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+/* 页头：去掉硬 border-b，渐变光晕 + 渐变线淡出 */
+.page-hero{position:relative;border-bottom:0 !important;padding-bottom:clamp(1.1rem,3vw,1.9rem) !important;margin-bottom:.25rem !important}
+.page-hero::before{
+  content:"";position:absolute;inset:-3.5rem -4rem auto;height:11rem;pointer-events:none;
+  background:radial-gradient(34rem 10rem at 16% 30%,var(--cp-glow-a),transparent 65%),radial-gradient(26rem 9rem at 84% 8%,var(--cp-glow-b),transparent 65%);
+  -webkit-mask-image:linear-gradient(180deg,#000,transparent);mask-image:linear-gradient(180deg,#000,transparent);
 }
-
-/* 添加表单响应式样式 */
-.form-input {
-  width: 100%;
-  max-width: 100%;
-  padding: 0.5rem;
-  border-width: 1px;
-  border-radius: var(--cp-radius);
+.page-hero::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--cp-glow-b) 75%,transparent),color-mix(in srgb,var(--cp-border) 80%,transparent) 38%,transparent 92%);
 }
-
-.form-label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-size: 0.875rem;
+.hero-row{position:relative;gap:1rem;flex-wrap:wrap}
+.hero-title{
+  margin:0;
+  font-size:clamp(2rem,5.2vw,3.1rem) !important;line-height:1.08;font-weight:800 !important;letter-spacing:-.035em;
+  background:linear-gradient(92deg,var(--cp-text) 30%,color-mix(in srgb,var(--cp-text) 55%,var(--cp-glow-b)));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  transition:opacity .35s var(--b-ease);
 }
-
-/* 添加新的过渡动画 */
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* 模式切换：玻璃胶囊 */
+.mode-btn{
+  flex:none;padding:.62rem 1.2rem !important;border-radius:999px !important;
+  border:1px solid color-mix(in srgb,var(--cp-border) 85%,transparent);
+  background:var(--cp-glass,var(--cp-surface)) !important;color:var(--cp-text-2) !important;
+  font-size:.9rem !important;font-weight:650;white-space:normal;line-height:1.3;cursor:pointer;
+  -webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);
+  box-shadow:var(--cp-elev-1);
+  transition:color .3s var(--b-ease),background-color .3s var(--b-ease),transform .3s var(--b-ease),border-color .3s var(--b-ease);
 }
-
-/* 应用动画到分享链接区域 */
-.mt-4 {
-  animation: slideDown var(--cp-dur) var(--cp-ease);
+.mode-btn:hover{color:var(--cp-text) !important;background:color-mix(in srgb,var(--cp-glow-a) 42%,transparent) !important;transform:translateY(-1px);border-color:color-mix(in srgb,var(--cp-glow-b) 55%,transparent)}
+.mode-btn:active{transform:scale(.97)}
+/* 编辑区玻璃大卡：全页视觉重心 */
+.editor-card{
+  position:relative;
+  padding:clamp(.85rem,2.6vw,1.6rem);
+  border:1px solid transparent;border-radius:var(--cp-radius-xl,30px);
+  background:
+    linear-gradient(168deg,color-mix(in srgb,var(--cp-surface) 96%,transparent),color-mix(in srgb,var(--cp-glow-a) 22%,var(--cp-surface))) padding-box,
+    linear-gradient(140deg,color-mix(in srgb,var(--cp-glow-b) 80%,transparent),color-mix(in srgb,var(--cp-border) 85%,transparent) 42%,color-mix(in srgb,var(--cp-glow-c) 65%,transparent)) border-box;
+  -webkit-backdrop-filter:blur(22px) saturate(1.55);backdrop-filter:blur(22px) saturate(1.55);
+  box-shadow:var(--cp-elev-2),0 24px 64px -28px color-mix(in srgb,var(--cp-glow-b) 60%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 22%,transparent);
+  transition:box-shadow .5s var(--b-ease);
 }
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem 1rem;
-  font-weight: 500;
-  border-radius: var(--cp-radius);
-  background: var(--cp-brand-grad);
-  color: white;
-  transition: background-color var(--cp-dur-fast) var(--cp-ease);
+.editor-card::before{
+  content:"";position:absolute;inset:0 0 auto;height:120px;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--cp-glow-a) 44%,transparent),transparent);
+  -webkit-mask-image:linear-gradient(180deg,#000,transparent);mask-image:linear-gradient(180deg,#000,transparent);
 }
-
-.btn-primary:hover {
-  filter: brightness(1.06);
+.editor-card:focus-within{box-shadow:var(--cp-elev-2),0 0 0 4px color-mix(in srgb,var(--cp-glow-a) 50%,transparent),0 24px 64px -28px color-mix(in srgb,var(--cp-glow-b) 65%,transparent)}
+/* 表单/分享区与编辑卡同层级语言（子组件根元素经 scoped 类命中时生效） */
+.form-input{
+  width:100%;max-width:100%;padding:.8rem 1rem;
+  background:var(--cp-glass,var(--cp-surface));border:1px solid var(--cp-border);color:var(--cp-text);
+  border-radius:var(--cp-radius-lg,16px);font-size:1rem;outline:none;
+  transition:border-color .3s var(--b-ease),box-shadow .3s var(--b-ease),background-color .3s var(--b-ease);
 }
-
-.btn-primary:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
+.form-input:focus{border-color:color-mix(in srgb,var(--cp-glow-b) 85%,transparent);box-shadow:0 0 0 4px color-mix(in srgb,var(--cp-glow-a) 55%,transparent)}
+.form-label{display:block;margin-bottom:.5rem;font-size:.875rem;color:var(--cp-text-2);font-weight:650}
+.btn-primary{
+  display:inline-flex;align-items:center;justify-content:center;padding:.8rem 1.6rem;font-weight:700;
+  border:0;border-radius:999px;background:var(--cp-brand-grad);color:#fff;cursor:pointer;
+  box-shadow:0 14px 32px color-mix(in srgb,var(--cp-glow-b) 58%,transparent);
+  transition:transform .35s var(--b-ease),filter .35s var(--b-ease),box-shadow .35s var(--b-ease),opacity .35s var(--b-ease);
 }
-
-/* 分享链接样式 */
-.share-link-box {
-  animation: fadeIn var(--cp-dur) var(--cp-ease);
-  border: 1px solid var(--cp-border);
+.btn-primary:hover{filter:brightness(1.06);transform:translateY(-1.5px)}
+.btn-primary:active{transform:scale(.98)}
+.btn-primary:disabled{opacity:.65;cursor:not-allowed;transform:none}
+.share-link-box{
+  animation:b-slide-down .5s var(--b-ease) both;
+  background:linear-gradient(168deg,color-mix(in srgb,var(--cp-surface) 94%,transparent),color-mix(in srgb,var(--cp-surface) 80%,transparent));
+  border:1px solid color-mix(in srgb,var(--cp-border) 85%,transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(1.55);backdrop-filter:blur(20px) saturate(1.55);
+  box-shadow:var(--cp-elev-1);border-radius:var(--cp-radius-xl,26px);padding:1.25rem;
 }
-
-.link-text {
-  text-decoration: none;
-  word-break: break-all;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.link-text{text-decoration:none;word-break:break-all;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.link-text:hover{text-decoration:underline}
+.mt-4{animation:b-slide-down .5s var(--b-ease) both}
+@keyframes b-slide-down{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+#copyFormatMenu{
+  min-width:190px;background:var(--cp-surface);border:1px solid color-mix(in srgb,var(--cp-border) 85%,transparent);
+  border-radius:var(--cp-radius-lg,18px);box-shadow:var(--cp-elev-2);
+  -webkit-backdrop-filter:blur(20px) saturate(1.55);backdrop-filter:blur(20px) saturate(1.55);
+  transition:opacity .3s var(--b-ease),transform .3s var(--b-ease);transform-origin:top left;
 }
-
-.link-text:hover {
-  text-decoration: underline;
+#copyFormatMenu div{transition:background-color .3s var(--b-ease)}
+/* 旧工具类兜底映射 */
+.border-gray-700,.border-gray-200{border-color:transparent}
+.bg-gray-700,.bg-gray-100{background:var(--cp-track)}
+.text-gray-200,.text-gray-700{color:var(--cp-text-2)}
+.hover\:bg-gray-600:hover,.hover\:bg-gray-200:hover{background:color-mix(in srgb,var(--cp-glow-a) 42%,transparent)}
+@media(max-width:640px){
+  .editor-container{padding-left:.55rem;padding-right:.55rem;padding-top:1.4rem !important;width:100%;overflow-x:hidden;min-height:0}
+  .editor-card{padding:.65rem;border-radius:var(--cp-radius-lg,24px)}
+  .form-input,.form-label{width:100%;max-width:100%}
+  .form-group{margin-bottom:.75rem}
+  .share-link-box{max-width:100%;overflow-x:hidden;padding:1rem}
+  .mode-btn{padding:.55rem 1rem !important}
 }
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+@media(prefers-reduced-motion:reduce){
+  .editor-container,.share-link-box,.mt-4{animation:none}
+  .mode-btn,.btn-primary,.editor-card{transition:none}
 }
-
-/* 复制格式菜单样式 */
-#copyFormatMenu {
-  min-width: 180px;
-  box-shadow: var(--cp-elev-2);
-  transition: opacity var(--cp-dur-fast) var(--cp-ease), transform var(--cp-dur-fast) var(--cp-ease);
-  transform-origin: top left;
-}
-
-#copyFormatMenu div {
-  transition: background-color var(--cp-dur-fast) var(--cp-ease);
-}
-.editor-container{color:var(--cp-text);animation:cp3-in var(--cp-dur-slow) var(--cp-ease) both}
-@keyframes cp3-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.form-input{background:var(--cp-input-bg);border:1px solid var(--cp-input-border);color:var(--cp-text);border-radius:var(--cp-radius-sm);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
-.form-input:focus{outline:none;border-color:var(--cp-brand-1);box-shadow:var(--cp-ring)}
-.form-label{color:var(--cp-text-2);font-weight:600}
-.share-link-box{background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-1);border-radius:var(--cp-radius-lg);padding:1rem}
-#copyFormatMenu{background:var(--cp-surface-solid);border:1px solid var(--cp-border);border-radius:var(--cp-radius);box-shadow:var(--cp-elev-2);backdrop-filter:blur(18px) saturate(1.5)}
 </style>

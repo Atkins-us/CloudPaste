@@ -1,7 +1,7 @@
 <template>
   <div class="file-upload-container mx-auto px-3 sm:px-6 flex-1 flex flex-col pt-6 sm:pt-8 w-full max-w-full sm:max-w-6xl">
-    <div class="header mb-4 border-b pb-2" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
-      <h2 class="text-xl font-semibold">{{ t("file.uploadPageTitle") }}</h2>
+    <div class="header page-hero mb-4 border-b pb-2" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
+      <h2 class="hero-title text-xl font-semibold">{{ t("file.uploadPageTitle") }}</h2>
     </div>
 
     <!-- 权限管理组件 -->
@@ -16,7 +16,7 @@
 
     <div class="main-content" v-if="hasPermission">
       <!-- 文件上传区域 -->
-      <div class="card mb-6 p-4 sm:p-6">
+      <div class="card upload-card mb-6 p-4 sm:p-6">
         <UppyShareUploader
           :dark-mode="darkMode"
           :loading="loadingFiles"
@@ -29,12 +29,12 @@
       </div>
 
       <!-- 分享链接 -->
-      <div v-if="shareResults.length" class="card mb-6 p-4 sm:p-6">
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-4">
-          <h3 class="text-lg font-medium" :class="darkMode ? 'text-gray-100' : 'text-gray-800'">{{ t("file.shareResultsTitle") }}</h3>
+      <div v-if="shareResults.length" class="card share-card mb-6 p-4 sm:p-6">
+        <div class="section-head flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-4">
+          <h3 class="section-title text-lg font-medium" :class="darkMode ? 'text-gray-100' : 'text-gray-800'">{{ t("file.shareResultsTitle") }}</h3>
           <button
             type="button"
-            class="px-3 py-1.5 text-sm rounded-md border"
+            class="clear-btn px-3 py-1.5 text-sm rounded-md border"
             :class="darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : 'border-gray-300 text-gray-600 hover:bg-gray-100'"
             @click="clearShareResults"
           >
@@ -46,12 +46,12 @@
           <div
             v-for="item in shareResults"
             :key="item.id || item.slug || item.shareUrl"
-            class="rounded-md border px-3 py-2.5 flex flex-col gap-1.5"
+            class="share-item rounded-md border px-3 py-2.5 flex flex-col gap-1.5"
             :class="darkMode ? 'border-gray-700 bg-gray-800/60' : 'border-gray-200 bg-white'"
           >
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <span class="text-sm font-medium truncate" :class="darkMode ? 'text-gray-100' : 'text-gray-800'">{{ item.filename }}</span>
-              <span v-if="item.storageLabel" class="text-xs px-2 py-0.5 rounded-full" :class="darkMode ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-600'">
+              <span class="share-name text-sm font-medium truncate" :class="darkMode ? 'text-gray-100' : 'text-gray-800'">{{ item.filename }}</span>
+              <span v-if="item.storageLabel" class="storage-chip text-xs px-2 py-0.5 rounded-full" :class="darkMode ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-600'">
                 {{ item.storageLabel }}
               </span>
             </div>
@@ -78,10 +78,10 @@
       </div>
 
       <!-- 最近上传记录 -->
-      <div v-if="canLoadRecentFiles && recentFiles.length > 0" class="card p-4 sm:p-6">
-        <div class="flex justify-between items-center mb-4">
-          <h3 class="text-lg font-medium">{{ t("file.recentUploads") }}</h3>
-          <span class="text-sm" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">{{ t("file.showingRecent") }}</span>
+      <div v-if="canLoadRecentFiles && recentFiles.length > 0" class="card recent-card p-4 sm:p-6">
+        <div class="section-head flex justify-between items-center mb-4">
+          <h3 class="section-title text-lg font-medium">{{ t("file.recentUploads") }}</h3>
+          <span class="section-note text-sm" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">{{ t("file.showingRecent") }}</span>
         </div>
         <FileList :dark-mode="darkMode" :files="recentFiles" :loading="loadingFiles" :user-type="isAdmin ? 'admin' : 'apikey'" @refresh="loadFiles" />
       </div>
@@ -291,43 +291,114 @@ const handleUploadError = (error) => {
 </script>
 
 <style scoped>
-/* 响应式设计 */
-@media (max-width: 640px) {
-  .file-upload-container {
-    padding-top: 1rem;
-  }
+/* 大改版 B · 上传页：大标题层级 + 上传区突出 + 卡片层级。
+   脚本逐字未动，模板仅加语义 class；只引用 --cp-* token；
+   统一缓动 cubic-bezier(.22,1,.36,1)；边界一律过渡色、无硬分割线。 */
+.file-upload-container{
+  --b-ease:cubic-bezier(.22,1,.36,1);
+  color:var(--cp-text);
+  max-width:76rem;
+  padding-top:clamp(1.75rem,5vw,3.5rem) !important;
+  padding-bottom:clamp(2.5rem,6vw,4.5rem);
+  animation:b-page-in .6s var(--b-ease) both;
 }
-
-.share-results-scroll {
-  max-height: 26rem;
-  overflow-y: auto;
-  padding-right: 0.25rem;
+@keyframes b-page-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+/* 页头：去掉硬 border-b，改渐变光晕 + 渐变下划线淡出 */
+.page-hero{position:relative;border-bottom:0 !important;padding-bottom:clamp(1.1rem,3vw,1.9rem) !important;margin-bottom:clamp(1.25rem,3.4vw,2.25rem) !important}
+.page-hero::before{
+  content:"";position:absolute;inset:-3.5rem -4rem auto;height:11rem;pointer-events:none;
+  background:radial-gradient(34rem 10rem at 18% 30%,var(--cp-glow-a),transparent 65%),radial-gradient(26rem 9rem at 82% 10%,var(--cp-glow-b),transparent 65%);
+  -webkit-mask-image:linear-gradient(180deg,#000,transparent);mask-image:linear-gradient(180deg,#000,transparent);
 }
-
-@media (max-width: 640px) {
-  .share-results-scroll {
-    max-height: none;
-    overflow-y: visible;
-    padding-right: 0;
-  }
+.page-hero::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--cp-glow-b) 75%,transparent),color-mix(in srgb,var(--cp-border) 80%,transparent) 38%,transparent 92%);
 }
-
-/* 阶段2 token 覆盖段（scoped 内追加；脚本/模板逻辑未改，无属性选择器）
-   玻璃/过渡色/缓动/圆角统一引用 --cp-*；深色条件类显式深玻璃，
-   因 Teleport 弹窗脱离 .dark 祖先、var(--cp-*) 会回落浅色。 */
-.file-upload-container{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
-.main-content{border-color:var(--cp-border-soft);transition:all var(--cp-dur-fast) var(--cp-ease)}
-.share-results-scroll{transition:all var(--cp-dur-fast) var(--cp-ease)}
-.bg-white{background:var(--cp-surface);border-color:var(--cp-border);backdrop-filter:blur(18px) saturate(1.5)}
-.bg-gray-700{background:rgba(255,255,255,.07);border-color:rgba(165,180,252,.14)}
+.hero-title{
+  position:relative;margin:0;
+  font-size:clamp(2rem,5.2vw,3.1rem) !important;line-height:1.08;font-weight:800 !important;letter-spacing:-.035em;
+  background:linear-gradient(92deg,var(--cp-text) 30%,color-mix(in srgb,var(--cp-text) 55%,var(--cp-glow-b)));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.main-content{display:flex;flex-direction:column;gap:clamp(1.1rem,3vw,1.75rem)}
+/* 通用卡：玻璃 + 渐变描边 + 大圆角 */
+.card{
+  position:relative;margin-bottom:0 !important;
+  padding:clamp(1.15rem,3.4vw,2.1rem) !important;
+  border:1px solid transparent;border-radius:var(--cp-radius-xl,30px);
+  background:
+    linear-gradient(168deg,color-mix(in srgb,var(--cp-surface) 94%,transparent),color-mix(in srgb,var(--cp-surface) 80%,transparent)) padding-box,
+    linear-gradient(155deg,color-mix(in srgb,var(--cp-border) 92%,transparent),color-mix(in srgb,var(--cp-glow-b) 50%,transparent) 45%,color-mix(in srgb,var(--cp-border) 32%,transparent)) border-box;
+  -webkit-backdrop-filter:blur(22px) saturate(1.55);backdrop-filter:blur(22px) saturate(1.55);
+  box-shadow:var(--cp-elev-1),inset 0 1px 0 color-mix(in srgb,#fff 20%,transparent);
+  transition:transform .5s var(--b-ease),box-shadow .5s var(--b-ease);
+}
+/* 上传区：全页视觉重心——更强描边、光晕、内边距 */
+.upload-card{
+  padding:clamp(1.35rem,4vw,2.6rem) !important;
+  background:
+    linear-gradient(168deg,color-mix(in srgb,var(--cp-surface) 96%,transparent),color-mix(in srgb,var(--cp-glow-a) 26%,var(--cp-surface))) padding-box,
+    linear-gradient(140deg,color-mix(in srgb,var(--cp-glow-b) 85%,transparent),color-mix(in srgb,var(--cp-border) 85%,transparent) 42%,color-mix(in srgb,var(--cp-glow-c) 70%,transparent)) border-box;
+  box-shadow:var(--cp-elev-2),0 24px 64px -28px color-mix(in srgb,var(--cp-glow-b) 65%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 24%,transparent);
+}
+.upload-card::before{
+  content:"";position:absolute;inset:0 0 auto;height:130px;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--cp-glow-a) 48%,transparent),transparent);
+  -webkit-mask-image:linear-gradient(180deg,#000,transparent);mask-image:linear-gradient(180deg,#000,transparent);
+}
+.share-card,.recent-card{animation:b-card-in .55s var(--b-ease) both}
+@keyframes b-card-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.section-head{margin-bottom:1.15rem !important;gap:.75rem}
+.section-title{
+  margin:0;font-size:clamp(1.15rem,2.6vw,1.45rem) !important;font-weight:750 !important;letter-spacing:-.02em;color:var(--cp-text) !important;
+  display:flex;align-items:center;gap:.65rem;
+}
+.section-title::before{content:"";width:4px;height:1.05em;border-radius:99px;background:var(--cp-brand-grad);flex:none}
+.section-note{color:var(--cp-text-2) !important;font-size:.85rem}
+.clear-btn{
+  border:1px solid color-mix(in srgb,var(--cp-border) 85%,transparent) !important;border-radius:999px !important;
+  padding:.5rem 1.05rem !important;background:var(--cp-glass,var(--cp-surface));color:var(--cp-text-2) !important;font-weight:600;
+  cursor:pointer;transition:color .3s var(--b-ease),background-color .3s var(--b-ease),transform .3s var(--b-ease),border-color .3s var(--b-ease);
+}
+.clear-btn:hover{color:var(--cp-text) !important;background:color-mix(in srgb,var(--cp-glow-a) 38%,transparent);transform:translateY(-1px)}
+.clear-btn:active{transform:scale(.97)}
+/* 分享条目：内嵌玻璃行，hover 浮起 */
+.share-item{
+  padding:1rem 1.1rem !important;gap:.65rem !important;
+  border:1px solid color-mix(in srgb,var(--cp-border) 78%,transparent) !important;
+  border-radius:var(--cp-radius-lg,20px) !important;
+  background:linear-gradient(165deg,color-mix(in srgb,var(--cp-glass,var(--cp-surface)) 88%,transparent),color-mix(in srgb,var(--cp-surface) 70%,transparent)) !important;
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 16%,transparent);
+  transition:transform .4s var(--b-ease),box-shadow .4s var(--b-ease),border-color .4s var(--b-ease);
+}
+.share-item:hover{transform:translateY(-2px);box-shadow:var(--cp-elev-1);border-color:color-mix(in srgb,var(--cp-glow-b) 55%,transparent) !important}
+.share-name{font-size:.95rem !important;font-weight:650 !important;color:var(--cp-text) !important;min-width:0}
+.storage-chip{
+  flex:none;padding:.28rem .7rem !important;border-radius:999px !important;
+  background:color-mix(in srgb,var(--cp-glow-a) 45%,transparent) !important;color:var(--cp-text-2) !important;
+  border:1px solid color-mix(in srgb,var(--cp-border) 65%,transparent);font-weight:600;letter-spacing:.01em;
+}
+.share-results-scroll{max-height:26rem;overflow-y:auto;padding-right:.35rem;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--cp-text-2) 32%,transparent) transparent}
+.share-results-scroll::-webkit-scrollbar{width:7px}
+.share-results-scroll::-webkit-scrollbar-thumb{border-radius:99px;background:color-mix(in srgb,var(--cp-text-2) 28%,transparent)}
+.share-results-scroll::-webkit-scrollbar-track{background:transparent}
+/* 旧工具类兜底映射（条件类仍在模板中） */
+.bg-white{background:var(--cp-surface)}
+.bg-gray-700{background:var(--cp-track)}
 .bg-gray-100{background:var(--cp-track)}
-.border-gray-200{border-color:var(--cp-border-soft)}
-.border-gray-300{border-color:var(--cp-border-soft)}
-.border-gray-700{border-color:rgba(255,255,255,.09)}
-.border-gray-600{border-color:rgba(255,255,255,.09)}
-.text-gray-800{color:var(--cp-text)}
-.text-gray-100{color:#f5f5f7}
-.rounded-md{border-radius:var(--cp-radius)}
-.hover\:bg-gray-100:hover{background:var(--cp-track)}
-.hover\:bg-gray-700:hover{background:rgba(255,255,255,.08)}
+.border-gray-200,.border-gray-300,.border-gray-600,.border-gray-700{border-color:color-mix(in srgb,var(--cp-border) 80%,transparent)}
+.text-gray-800,.text-gray-100{color:var(--cp-text)}
+.text-gray-400,.text-gray-500{color:var(--cp-text-2)}
+.rounded-md{border-radius:var(--cp-radius-lg,20px)}
+.hover\:bg-gray-100:hover,.hover\:bg-gray-700:hover{background:color-mix(in srgb,var(--cp-glow-a) 38%,transparent)}
+@media(max-width:640px){
+  .file-upload-container{padding-top:1.4rem !important;padding-left:.65rem;padding-right:.65rem}
+  .card{border-radius:var(--cp-radius-lg,24px)}
+  .share-results-scroll{max-height:none;overflow-y:visible;padding-right:0}
+  .section-head{align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+  .file-upload-container,.share-card,.recent-card{animation:none}
+  .card,.share-item,.clear-btn{transition:none}
+}
 </style>

@@ -1,39 +1,62 @@
-/* CloudPaste 设计 Token —— 单一来源（阶段 1）
+/* CloudPaste 设计 Token —— 单一来源（大改版）
    规则：所有视觉值只在此定义；组件引用 --cp-* 变量；
-   禁止属性选择器全局覆盖，禁止后写覆盖层。 */
+   禁止属性选择器全局覆盖，禁止后写覆盖层。
+   方向：墨色底 + 紫罗兰/青极光、大圆角、大留白、强光晕、玻璃面。 */
 :root{
+  /* 缓动与时长：全站统一 */
   --cp-ease:cubic-bezier(.22,1,.36,1);
   --cp-ease-out:cubic-bezier(.16,1,.3,1);
-  --cp-dur-fast:.18s; --cp-dur:.28s; --cp-dur-slow:.45s;
-  --cp-radius-sm:10px; --cp-radius:14px; --cp-radius-lg:20px; --cp-radius-xl:28px;
-  --cp-brand-1:#6366f1; --cp-brand-2:#a855f7; --cp-brand-3:#e879f9; --cp-accent:#38bdf8;
-  --cp-brand-grad:linear-gradient(135deg,var(--cp-brand-1),var(--cp-brand-2) 55%,var(--cp-brand-3));
-  --cp-ring:0 0 0 4px rgba(129,140,248,.24);
-  /* 浅色 */
-  --cp-bg:#f4f5fa; --cp-text:#111827; --cp-text-2:rgba(17,24,39,.62);
-  --cp-surface:linear-gradient(160deg,rgba(255,255,255,.92),rgba(238,240,255,.78));
-  --cp-surface-solid:rgba(255,255,255,.86);
-  --cp-border:rgba(129,140,248,.22); --cp-border-soft:rgba(15,23,42,.07);
-  --cp-glass:rgba(255,255,255,.72); --cp-track:rgba(15,23,42,.055);
-  --cp-input-bg:rgba(255,255,255,.72); --cp-input-border:rgba(15,23,42,.13);
-  --cp-elev-1:0 1px 2px rgba(99,102,241,.06),0 12px 36px rgba(99,102,241,.13);
-  --cp-elev-2:0 2px 4px rgba(99,102,241,.08),0 24px 64px rgba(168,85,247,.16);
-  --cp-glow-a:rgba(99,102,241,.16); --cp-glow-b:rgba(232,121,249,.11); --cp-glow-c:rgba(56,189,248,.10);
-  --cp-head-bg:rgba(255,255,255,.95);
-  --cp-warn-bg:linear-gradient(150deg,rgba(254,249,195,.92),rgba(253,230,138,.55));
-  --cp-warn-border:rgba(245,158,11,.28);
-  --cp-mask:rgba(15,18,38,.42); --cp-seg-thumb:rgba(255,255,255,.92);
+  --cp-ease-spring:cubic-bezier(.34,1.4,.64,1);
+  --cp-dur-fast:.18s; --cp-dur:.32s; --cp-dur-slow:.55s; --cp-dur-xslow:.8s;
+  /* 大圆角阶梯 */
+  --cp-radius-sm:12px; --cp-radius:16px; --cp-radius-lg:24px; --cp-radius-xl:34px;
+  --cp-radius-pill:999px;
+  /* 间距阶梯 */
+  --cp-space-1:4px; --cp-space-2:8px; --cp-space-3:12px; --cp-space-4:16px;
+  --cp-space-5:24px; --cp-space-6:32px; --cp-space-7:48px; --cp-space-8:72px;
+  /* 字阶（流式） */
+  --cp-text-xs:.75rem; --cp-text-sm:.875rem; --cp-text-base:1rem; --cp-text-lg:1.125rem;
+  --cp-text-xl:1.375rem; --cp-text-2xl:clamp(1.6rem,1.2rem + 1.6vw,2.25rem);
+  --cp-text-3xl:clamp(2.1rem,1.4rem + 3vw,3.4rem);
+  --cp-text-display:clamp(2.6rem,1.6rem + 4.6vw,4.6rem);
+  --cp-leading-tight:1.08; --cp-leading:1.65;
+  --cp-shell-max:88rem;
+  /* 品牌色：紫罗兰 → 品红 → 青 */
+  --cp-brand-1:#5b5bd6; --cp-brand-2:#9333ea; --cp-brand-3:#e879f9; --cp-accent:#22d3ee;
+  --cp-brand-grad:linear-gradient(120deg,var(--cp-brand-1) 0%,var(--cp-brand-2) 48%,var(--cp-brand-3) 82%,#f0abfc 100%);
+  --cp-brand-grad-cool:linear-gradient(120deg,var(--cp-brand-1),#7c3aed 42%,var(--cp-accent) 115%);
+  --cp-grad-text:linear-gradient(100deg,#4338ca,#9333ea 45%,#db2777 78%,#0891b2 115%);
+  --cp-ring:0 0 0 4px rgba(147,51,234,.26),0 0 0 1px rgba(147,51,234,.35);
+  --cp-brand-shadow:0 14px 38px rgba(124,58,237,.42),0 4px 14px rgba(91,91,214,.32);
+  /* 浅色：雾紫纸面 */
+  --cp-bg:#eef0fa; --cp-text:#0b1026; --cp-text-2:rgba(11,16,38,.64);
+  --cp-surface:linear-gradient(155deg,rgba(255,255,255,.94),rgba(237,238,255,.72) 58%,rgba(224,242,254,.6));
+  --cp-surface-solid:rgba(252,252,255,.92);
+  --cp-border:rgba(124,58,237,.24); --cp-border-soft:rgba(11,16,38,.08);
+  --cp-glass:rgba(255,255,255,.66); --cp-track:rgba(11,16,38,.06);
+  --cp-input-bg:rgba(255,255,255,.78); --cp-input-border:rgba(11,16,38,.14);
+  --cp-elev-1:0 1px 2px rgba(67,56,202,.07),0 18px 48px rgba(91,91,214,.16);
+  --cp-elev-2:0 4px 10px rgba(67,56,202,.10),0 36px 90px rgba(147,51,234,.22);
+  --cp-glow-a:rgba(99,102,241,.34); --cp-glow-b:rgba(232,121,249,.26); --cp-glow-c:rgba(34,211,238,.24);
+  --cp-grid-line:rgba(91,91,214,.07);
+  --cp-head-bg:rgba(250,250,255,.96);
+  --cp-warn-bg:linear-gradient(150deg,rgba(254,249,195,.94),rgba(253,230,138,.55));
+  --cp-warn-border:rgba(245,158,11,.32);
+  --cp-mask:rgba(10,10,34,.5); --cp-seg-thumb:rgba(255,255,255,.95);
 }
 :root.dark,.dark{
-  --cp-bg:#07080c; --cp-text:#f5f5f7; --cp-text-2:rgba(245,245,247,.62);
-  --cp-surface:linear-gradient(160deg,rgba(255,255,255,.07),rgba(99,102,241,.05));
-  --cp-surface-solid:rgba(22,23,31,.96);
-  --cp-border:rgba(165,180,252,.18); --cp-border-soft:rgba(255,255,255,.09);
-  --cp-glass:rgba(255,255,255,.05); --cp-track:rgba(255,255,255,.06);
-  --cp-input-bg:rgba(255,255,255,.055); --cp-input-border:rgba(255,255,255,.14);
-  --cp-elev-1:0 12px 40px rgba(0,0,0,.45),0 0 0 1px rgba(129,140,248,.06);
-  --cp-elev-2:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(129,140,248,.10);
-  --cp-glow-a:rgba(99,102,241,.26); --cp-glow-b:rgba(232,121,249,.16); --cp-glow-c:rgba(56,189,248,.12);
-  --cp-head-bg:rgba(17,18,26,.95);
-  --cp-mask:rgba(5,6,16,.55); --cp-seg-thumb:rgba(255,255,255,.16);
+  /* 深色：墨色底，极光更浓 */
+  --cp-grad-text:linear-gradient(100deg,#a5b4fc,#e879f9 48%,#f0abfc 72%,#67e8f9 112%);
+  --cp-bg:#05060f; --cp-text:#f4f4fb; --cp-text-2:rgba(244,244,251,.64);
+  --cp-surface:linear-gradient(155deg,rgba(255,255,255,.09),rgba(124,58,237,.08) 55%,rgba(34,211,238,.045));
+  --cp-surface-solid:rgba(16,17,32,.96);
+  --cp-border:rgba(196,181,253,.26); --cp-border-soft:rgba(255,255,255,.1);
+  --cp-glass:rgba(18,19,38,.58); --cp-track:rgba(255,255,255,.07);
+  --cp-input-bg:rgba(255,255,255,.06); --cp-input-border:rgba(255,255,255,.16);
+  --cp-elev-1:0 20px 54px rgba(0,0,0,.55),0 0 0 1px rgba(167,139,250,.08),inset 0 1px 0 rgba(255,255,255,.06);
+  --cp-elev-2:0 36px 100px rgba(0,0,0,.66),0 0 60px rgba(124,58,237,.18),inset 0 1px 0 rgba(255,255,255,.08);
+  --cp-glow-a:rgba(99,102,241,.46); --cp-glow-b:rgba(217,70,239,.3); --cp-glow-c:rgba(34,211,238,.24);
+  --cp-grid-line:rgba(165,180,252,.06);
+  --cp-head-bg:rgba(13,14,28,.96);
+  --cp-mask:rgba(3,3,14,.66); --cp-seg-thumb:rgba(255,255,255,.18);
 }
