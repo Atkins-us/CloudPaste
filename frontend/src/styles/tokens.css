@@ -22,7 +22,7 @@
   --cp-head-bg:rgba(255,255,255,.95);
   --cp-warn-bg:linear-gradient(150deg,rgba(254,249,195,.92),rgba(253,230,138,.55));
   --cp-warn-border:rgba(245,158,11,.28);
-  --cp-mask:rgba(15,18,38,.42);
+  --cp-mask:rgba(15,18,38,.42); --cp-seg-thumb:rgba(255,255,255,.92);
 }
 :root.dark,.dark{
   --cp-bg:#07080c; --cp-text:#f5f5f7; --cp-text-2:rgba(245,245,247,.62);
@@ -35,5 +35,5 @@
   --cp-elev-2:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(129,140,248,.10);
   --cp-glow-a:rgba(99,102,241,.26); --cp-glow-b:rgba(232,121,249,.16); --cp-glow-c:rgba(56,189,248,.12);
   --cp-head-bg:rgba(17,18,26,.95);
-  --cp-mask:rgba(5,6,16,.55);
+  --cp-mask:rgba(5,6,16,.55); --cp-seg-thumb:rgba(255,255,255,.16);
 }

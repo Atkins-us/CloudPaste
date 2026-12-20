@@ -225,7 +225,7 @@ const isDev = import.meta.env.DEV;
 .pill-nav{position:relative;display:flex;gap:3px;margin:0 auto;padding:4px;border-radius:99px;background:var(--cp-track)}
 .pill-nav a{padding:8px 17px;border-radius:99px;color:inherit;text-decoration:none;font-size:14px;font-weight:560;opacity:.62;white-space:nowrap;transition:opacity var(--cp-dur) var(--cp-ease),background var(--cp-dur) var(--cp-ease),box-shadow var(--cp-dur) var(--cp-ease)}
 .pill-nav a:hover{opacity:1}
-.pill-nav a.active{opacity:1;background:var(--cp-surface-solid);box-shadow:0 3px 13px rgba(15,23,42,.14)}
+.pill-nav a.active{opacity:1;background:var(--cp-seg-thumb);box-shadow:0 3px 13px rgba(15,23,42,.14)}
 .header-actions{display:flex;align-items:center;gap:4px;margin-left:auto}
 .icon-btn{position:relative;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:13px;background:transparent;color:inherit;opacity:.72;cursor:pointer;text-decoration:none;transition:opacity var(--cp-dur-fast) var(--cp-ease),background var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease)}
 .icon-btn:hover{opacity:1;background:rgba(129,140,248,.13);transform:translateY(-1px)}

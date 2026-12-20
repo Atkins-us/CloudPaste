@@ -269,7 +269,7 @@ onMounted(async () => {
 .brand h1{margin:8px 0 0;font-size:27px;font-weight:700;letter-spacing:-.025em}
 /* 分段控件：滑动指示器，文字换行不截断 */
 .mode-switch{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:15px;background:var(--cp-track);margin-bottom:24px}
-.mode-switch::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:12px;background:var(--cp-surface-solid);box-shadow:0 2px 8px rgba(15,23,42,.10);transition:transform var(--cp-dur) var(--cp-ease)}
+.mode-switch::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:12px;background:var(--cp-seg-thumb);box-shadow:0 2px 8px rgba(15,23,42,.10);transition:transform var(--cp-dur) var(--cp-ease)}
 .mode-switch:has(button.active:last-child)::before{transform:translateX(100%)}
 .mode-switch button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:6px 8px;white-space:normal;line-height:1.25;overflow-wrap:anywhere;border:0;border-radius:12px;background:transparent;color:inherit;font-size:13px;font-weight:560;opacity:.62;cursor:pointer;transition:opacity var(--cp-dur-fast) var(--cp-ease)}
 .mode-switch button.active{opacity:1}
