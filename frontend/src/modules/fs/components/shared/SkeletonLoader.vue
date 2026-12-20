@@ -218,4 +218,11 @@ const getWidth = (index) => preGeneratedWidths.value[index - 1] || '60%'
 .skeleton-action{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
 .skeleton-item--dark{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
 .skeleton-item--light{background:var(--cp-track);border-radius:var(--cp-radius);transition:all var(--cp-dur-fast) var(--cp-ease)}
+
+/* 玻璃骨架 + 流光（内容淡入由全局 cp-content-in 接管，不跳版） */
+.skeleton-item{position:relative;overflow:hidden;background:var(--cp-surface);border:1px solid var(--cp-border-soft);backdrop-filter:blur(16px) saturate(1.5);box-shadow:var(--cp-elev-1);animation:cp-skel-in .5s var(--cp-ease) both}
+.skeleton-item::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,color-mix(in srgb,var(--cp-glow-a) 50%,transparent) 50%,transparent 80%);transform:translateX(-100%);animation:cp-shimmer 1.5s var(--cp-ease) infinite}
+.skeleton-pulse{background:color-mix(in srgb,var(--cp-track) 82%,var(--cp-glow-a));border-radius:var(--cp-radius)}
+@keyframes cp-skel-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.skeleton-item,.skeleton-item::after{animation:none}}
 </style>

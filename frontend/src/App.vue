@@ -73,11 +73,102 @@ const pageTitleKeys = { home: "nav.home", upload: "nav.upload", "mount-explorer"
 watch(() => route.fullPath, (to, from) => {
   if (!from || splashPhase.value !== "gone") return;
   curtainTitleKey.value = pageTitleKeys[activePage.value] || "app.title";
-  curtainPhase.value = "in";
+  curtainPhase.value = "in"; routeSkeleton.value = true; playFx("nav"); setTimeout(()=>{routeSkeleton.value=false;},780);
   clearTimeout(curtainTimer);
   curtainTimer = setTimeout(() => { curtainPhase.value = "out"; }, 620);
   setTimeout(() => { if (curtainPhase.value === "out") curtainPhase.value = "idle"; }, 1350);
 });
+
+
+// ===== 更高层次：主题引擎 / 声音触感 / WebGL极光 / 共享元素 / 路由骨架 =====
+const cpThemes=[{id:"aurora",label:"极光"},{id:"obsidian",label:"曜石"},{id:"mist",label:"雾白"}];
+const cpTheme=ref(localStorage.getItem("cp-theme")||"aurora");
+const fxOpen=ref(false);
+const fx=ref({sound:true,haptics:true,...JSON.parse(localStorage.getItem("cp-fx")||"{}")});
+const routeSkeleton=ref(false);
+const glCanvas=ref(null);
+let audioCtx=null, glCleanup=null;
+const applyTheme=()=>{document.documentElement.dataset.cpTheme=cpTheme.value;};
+const setTheme=(id)=>{
+  const run=()=>{cpTheme.value=id;localStorage.setItem("cp-theme",id);applyTheme();};
+  if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.startViewTransition(run);else run();
+  playFx("theme");
+};
+const saveFx=()=>localStorage.setItem("cp-fx",JSON.stringify(fx.value));
+const playFx=(kind="nav")=>{
+  if(fx.value.haptics&&navigator.vibrate)navigator.vibrate(kind==="theme"?[12,40,12]:10);
+  if(!fx.value.sound)return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    const t=audioCtx.currentTime,notes=kind==="theme"?[523.25,783.99]:[659.25,987.77];
+    notes.forEach((f,i)=>{
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(0,t+i*.07);g.gain.linearRampToValueAtTime(.045,t+i*.07+.02);
+      g.gain.exponentialRampToValueAtTime(.0001,t+i*.07+.42);
+      o.connect(g).connect(audioCtx.destination);o.start(t+i*.07);o.stop(t+i*.07+.45);
+    });
+  }catch(e){/* 音效失败不影响功能 */}
+};
+// WebGL 极光/粒子：低端/省流量/reduced-motion 降级静态图
+const initGL=()=>{
+  const cv=glCanvas.value;if(!cv)return;
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const low=(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2)||navigator.connection?.saveData;
+  if(reduced||low){cv.style.display="none";return;}
+  let gl;try{gl=cv.getContext("webgl",{alpha:true,antialias:false});}catch(e){}
+  if(!gl){cv.style.display="none";return;}
+  const vs="attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+  const fs=`precision mediump float;uniform vec2 r;uniform float t;uniform vec2 m;
+  float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
+  void main(){vec2 u=(gl_FragCoord.xy-.5*r)/r.y;u+=m*.12;
+  float w=sin(u.x*3.+t*.35)*.22+sin(u.x*6.-t*.22)*.1;
+  float band=exp(-pow((u.y-w)*2.6,2.));float band2=exp(-pow((u.y+w*.7+.28)*3.4,2.));
+  vec3 c=vec3(.35,.3,.95)*band*.55+vec3(.9,.35,.95)*band2*.4+vec3(.1,.8,.95)*exp(-pow((u.y-w-.45)*4.,2.))*.3;
+  vec2 g=floor(gl_FragCoord.xy/3.);float star=step(.997,h(g))*(.5+.5*sin(t*2.+h(g)*40.));
+  c+=vec3(star)*.7;gl_FragColor=vec4(c,clamp(band+band2+star,0.,.85));}`;
+  const sh=(type,src)=>{const o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);return o;};
+  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){cv.style.display="none";return;}
+  gl.useProgram(pr);
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(pr,"p");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  const uR=gl.getUniformLocation(pr,"r"),uT=gl.getUniformLocation(pr,"t"),uM=gl.getUniformLocation(pr,"m");
+  let mx=0,my=0,raf=0;const t0=performance.now();
+  const resize=()=>{const d=Math.min(devicePixelRatio||1,1.5);cv.width=innerWidth*d*.6;cv.height=innerHeight*d*.6;gl.viewport(0,0,cv.width,cv.height);};
+  const onMove=(e)=>{mx=(e.clientX/innerWidth-.5);my=-(e.clientY/innerHeight-.5);};
+  const onGyro=(e)=>{if(e.gamma!=null){mx=Math.max(-.5,Math.min(.5,e.gamma/90));my=Math.max(-.5,Math.min(.5,(e.beta-45)/90));}};
+  resize();addEventListener("resize",resize);addEventListener("pointermove",onMove,{passive:true});addEventListener("deviceorientation",onGyro);
+  const loop=(now)=>{gl.uniform2f(uR,cv.width,cv.height);gl.uniform1f(uT,(now-t0)/1000);gl.uniform2f(uM,mx,my);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);raf=requestAnimationFrame(loop);};
+  raf=requestAnimationFrame(loop);
+  glCleanup=()=>{cancelAnimationFrame(raf);removeEventListener("resize",resize);removeEventListener("pointermove",onMove);removeEventListener("deviceorientation",onGyro);};
+};
+// 共享元素：文件行/卡片点击 morph 到预览容器（VT 优先的主题切换见 setTheme，此处 FLIP 兜底全浏览器）
+const onSharedClick=(e)=>{
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const el=e.target.closest(".shell-main li,.shell-main tr,.shell-main .file-item,.shell-main [class*='file-card']");
+  if(!el||e.target.closest("button,a,input,select,textarea"))return;
+  const r=el.getBoundingClientRect();if(r.width<40||r.height<24)return;
+  const clone=el.cloneNode(true);clone.classList.add("cp-morph-clone");
+  Object.assign(clone.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px",opacity:"0.96"});
+  document.body.appendChild(clone);
+  let done=false;
+  const finish=(target)=>{
+    if(done)return;done=true;obs.disconnect();
+    const tr=target?target.getBoundingClientRect():{left:innerWidth*.08,top:innerHeight*.12,width:innerWidth*.84,height:innerHeight*.7};
+    requestAnimationFrame(()=>{Object.assign(clone.style,{left:tr.left+"px",top:tr.top+"px",width:tr.width+"px",height:tr.height+"px",opacity:"0"});});
+    setTimeout(()=>clone.remove(),640);
+  };
+  const obs=new MutationObserver(()=>{
+    const t=document.querySelector(".shell-main [class*='preview'],.shell-main dialog,[role='dialog']");
+    if(t&&t.getBoundingClientRect().width>120)finish(t);
+  });
+  obs.observe(document.body,{childList:true,subtree:true});
+  setTimeout(()=>finish(null),900);
+  playFx("nav");
+};
 
 // 移动端菜单状态
 const isMobileMenuOpen = ref(false);
@@ -156,6 +247,7 @@ const isDev = import.meta.env.DEV;
       showEnvSwitcher.value = hasAdminToken && hasEnvParam;
     }
 
+    applyTheme(); initGL(); document.addEventListener("click",onSharedClick,true);
     log.debug("应用初始化完成");
 
     useEventListener(window, "global-message", handleGlobalMessageEvent);
@@ -167,6 +259,7 @@ const isDev = import.meta.env.DEV;
 
 <template>
   <div class="shell" :class="{ dark: isDarkMode }">
+    <canvas ref="glCanvas" class="cp-gl" aria-hidden="true"></canvas>
     <div class="shell-aurora" aria-hidden="true"><i class="s-orb s-orb-a"></i><i class="s-orb s-orb-b"></i></div>
 
     <div v-if="splashPhase !== 'gone'" class="cp-splash" :class="{ fading: splashPhase === 'fade' }" aria-hidden="true">
@@ -210,6 +303,17 @@ const isDev = import.meta.env.DEV;
             <span v-if="hasUnseenAnnouncement" class="dot" aria-hidden="true"></span>
           </button>
           <LanguageSwitcher :darkMode="isDarkMode" />
+          
+          <div class="fx-wrap">
+            <button type="button" class="icon-btn" @click="fxOpen=!fxOpen" aria-label="主题与效果" title="主题与效果"><span class="fx-dots"><i></i><i></i><i></i></span></button>
+            <div v-if="fxOpen" class="fx-panel">
+              <div class="fx-themes">
+                <button v-for="th in cpThemes" :key="th.id" type="button" class="fx-theme" :class="{active:cpTheme===th.id}" @click="setTheme(th.id)"><span class="fx-swatch" :data-theme="th.id"></span>{{ th.label }}</button>
+              </div>
+              <label class="fx-row"><span>过场音效</span><input type="checkbox" v-model="fx.sound" @change="saveFx" /></label>
+              <label class="fx-row"><span>振动反馈</span><input type="checkbox" v-model="fx.haptics" @change="saveFx" /></label>
+            </div>
+          </div>
           <button type="button" class="icon-btn" @click="toggleThemeMode" :aria-label="$t('theme.toggle')">
             <span class="sr-only">{{ $t("theme.toggle") }}</span>
             <IconComputerDesktop v-if="themeMode === 'auto'" size="md" aria-hidden="true" />
@@ -231,6 +335,7 @@ const isDev = import.meta.env.DEV;
       </nav>
     </header>
 
+    <div class="cp-route-skeleton" :class="{on:routeSkeleton}" aria-hidden="true"><div class="cp-skeleton row tall"></div><div class="cp-skeleton row"></div><div class="cp-skeleton row"></div></div>
     <main class="shell-main" :class="{ 'with-pad': activePage !== 'admin' }">
       <router-view :dark-mode="isDarkMode" class="shell-view" :class="{ fading: transitioning }" />
     </main>
@@ -341,4 +446,22 @@ const isDev = import.meta.env.DEV;
 .cp-curtain-inner{position:relative}
 @keyframes cp-art-drift{from{transform:scale(1.02) translateY(0)}to{transform:scale(1.09) translateY(-14px)}}
 @media(prefers-reduced-motion:reduce){.cp-splash-art{animation:none}}
+
+/* WebGL 极光层（加载幕/首页透出，静态图为降级） */
+.cp-gl{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.75;-webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent 96%);mask-image:linear-gradient(to bottom,#000 55%,transparent 96%)}
+.cp-splash{z-index:200}.shell-header,.shell-main,.shell-footer{position:relative;z-index:1}
+/* 主题/效果面板 */
+.fx-wrap{position:relative}
+.fx-dots{display:flex;gap:3px}.fx-dots i{width:8px;height:8px;border-radius:50%;background:var(--cp-brand-1)}.fx-dots i:nth-child(2){background:var(--cp-brand-2)}.fx-dots i:nth-child(3){background:var(--cp-brand-3)}
+.fx-panel{position:absolute;right:0;top:calc(100% + 12px);z-index:90;width:230px;padding:14px;border-radius:22px;background:var(--cp-surface-solid);border:1px solid var(--cp-border);backdrop-filter:blur(26px) saturate(1.6);box-shadow:var(--cp-elev-2);animation:cp-content-in .38s var(--cp-ease) both}
+.fx-themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.fx-theme{display:grid;justify-items:center;gap:6px;padding:10px 4px;border-radius:16px;border:1px solid var(--cp-border-soft);background:var(--cp-track);color:inherit;font-size:13px;cursor:pointer;transition:transform var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease)}
+.fx-theme:hover{transform:translateY(-2px)}.fx-theme.active{border-color:var(--cp-brand-2);box-shadow:var(--cp-ring)}
+.fx-swatch{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.fx-swatch[data-theme="aurora"]{background:linear-gradient(135deg,#5b5bd6,#9333ea,#e879f9)}
+.fx-swatch[data-theme="obsidian"]{background:linear-gradient(135deg,#0284c7,#2563eb,#06b6d4)}
+.fx-swatch[data-theme="mist"]{background:linear-gradient(135deg,#475569,#94a3b8,#e7e5e4)}
+.fx-row{display:flex;align-items:center;justify-content:space-between;padding:9px 4px;font-size:14px;cursor:pointer}
+.fx-row input{width:20px;height:20px;accent-color:var(--cp-brand-2)}
+@media(max-width:760px){.fx-panel{position:fixed;right:12px;top:92px}}
 </style>

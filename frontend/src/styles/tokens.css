@@ -60,3 +60,34 @@
   --cp-head-bg:rgba(13,14,28,.96);
   --cp-mask:rgba(3,3,14,.66); --cp-seg-thumb:rgba(255,255,255,.18);
 }
+
+/* 主题引擎：极光(默认)/曜石/雾白，data-cp-theme 挂 <html>，与 .dark 深浅协调 */
+:root[data-cp-theme="obsidian"]{
+  --cp-brand-1:#0ea5e9;--cp-brand-2:#2563eb;--cp-brand-3:#06b6d4;--cp-accent:#38bdf8;
+  --cp-brand-grad:linear-gradient(120deg,#0284c7,#2563eb 48%,#06b6d4 85%,#67e8f9);
+  --cp-grad-text:linear-gradient(100deg,#0369a1,#2563eb 45%,#0891b2 80%,#0ea5e9);
+  --cp-bg:#e8eef4;--cp-border:rgba(37,99,235,.24);
+  --cp-glow-a:rgba(14,165,233,.32);--cp-glow-b:rgba(6,182,212,.24);--cp-glow-c:rgba(37,99,235,.22);
+  --cp-brand-shadow:0 14px 38px rgba(37,99,235,.4),0 4px 14px rgba(14,165,233,.3);
+  --cp-ring:0 0 0 4px rgba(37,99,235,.24),0 0 0 1px rgba(37,99,235,.35);
+}
+:root.dark[data-cp-theme="obsidian"]{
+  --cp-bg:#030712;--cp-grad-text:linear-gradient(100deg,#7dd3fc,#38bdf8 45%,#67e8f9 75%,#a5f3fc);
+  --cp-glow-a:rgba(14,165,233,.42);--cp-glow-b:rgba(6,182,212,.28);--cp-glow-c:rgba(37,99,235,.26);
+  --cp-border:rgba(125,211,252,.26);
+}
+:root[data-cp-theme="mist"]{
+  --cp-brand-1:#64748b;--cp-brand-2:#94a3b8;--cp-brand-3:#cbd5e1;--cp-accent:#a8a29e;
+  --cp-brand-grad:linear-gradient(120deg,#475569,#94a3b8 52%,#cbd5e1 88%,#e7e5e4);
+  --cp-grad-text:linear-gradient(100deg,#334155,#64748b 48%,#78716c 82%,#a8a29e);
+  --cp-bg:#f4f4f2;--cp-text:#1c1917;--cp-text-2:rgba(28,25,23,.62);
+  --cp-border:rgba(100,116,139,.26);--cp-glow-a:rgba(148,163,184,.3);--cp-glow-b:rgba(214,211,209,.34);--cp-glow-c:rgba(168,162,158,.24);
+  --cp-brand-shadow:0 14px 36px rgba(100,116,139,.36),0 4px 14px rgba(148,163,184,.3);
+  --cp-ring:0 0 0 4px rgba(100,116,139,.22),0 0 0 1px rgba(100,116,139,.32);
+}
+:root.dark[data-cp-theme="mist"]{
+  --cp-bg:#0c0a09;--cp-text:#fafaf9;--cp-text-2:rgba(250,250,249,.62);
+  --cp-grad-text:linear-gradient(100deg,#e7e5e4,#cbd5e1 48%,#d6d3d1 78%,#fafaf9);
+  --cp-glow-a:rgba(148,163,184,.34);--cp-glow-b:rgba(214,211,209,.2);--cp-glow-c:rgba(120,113,108,.26);
+  --cp-border:rgba(203,213,225,.24);
+}

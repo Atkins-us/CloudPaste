@@ -279,3 +279,18 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#a855f7;box-sh
 .shell-main::before{content:"";position:absolute;inset:-10px 0 auto;height:430px;pointer-events:none;background:url("/images/aurora-hero.svg") center 18%/cover no-repeat;opacity:.34;-webkit-mask-image:linear-gradient(180deg,#000 30%,transparent 96%);mask-image:linear-gradient(180deg,#000 30%,transparent 96%);border-radius:0 0 44px 44px}
 .dark .shell-main::before{opacity:.42}
 .shell-main>*{position:relative;z-index:1}
+
+/* 骨架屏：玻璃占位 + 流光，内容淡入不跳版 */
+.cp-skeleton{position:relative;overflow:hidden;border-radius:var(--cp-radius-lg);background:var(--cp-surface);border:1px solid var(--cp-border-soft);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-1)}
+.cp-skeleton::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,color-mix(in srgb,var(--cp-glow-a) 55%,transparent) 50%,transparent 80%);transform:translateX(-100%);animation:cp-shimmer 1.5s var(--cp-ease) infinite}
+@keyframes cp-shimmer{to{transform:translateX(100%)}}
+.cp-route-skeleton{position:fixed;inset:auto 20px 24px;z-index:55;max-width:var(--cp-shell-max);margin:0 auto;padding:22px;display:grid;gap:14px;pointer-events:none;opacity:0;transform:translateY(14px);transition:opacity .42s var(--cp-ease),transform .42s var(--cp-ease)}
+.cp-route-skeleton.on{opacity:1;transform:none}
+.cp-route-skeleton .row{height:54px}
+.cp-route-skeleton .row.tall{height:110px}
+.shell-view{animation:cp-content-in .55s var(--cp-ease) both}
+@keyframes cp-content-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* 共享元素过渡 */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.5s;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+.cp-morph-clone{position:fixed;z-index:180;margin:0;pointer-events:none;border-radius:var(--cp-radius-lg);overflow:hidden;box-shadow:var(--cp-elev-2);background:var(--cp-surface-solid);transition:left .58s var(--cp-ease),top .58s var(--cp-ease),width .58s var(--cp-ease),height .58s var(--cp-ease),opacity .58s var(--cp-ease),border-radius .58s var(--cp-ease)}
+@media(prefers-reduced-motion:reduce){.cp-skeleton::after{animation:none}.shell-view{animation:none}.cp-morph-clone{transition:none}}
