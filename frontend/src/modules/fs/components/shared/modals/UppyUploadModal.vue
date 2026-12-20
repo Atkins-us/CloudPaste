@@ -47,6 +47,38 @@
           :paste-key="t('mount.uppy.pasteKey')"
           :paste-hint-suffix="t('mount.uppy.pasteHint')"
         />
+
+        <!-- Drive 大文件 R2 分段中转进度 -->
+        <div
+          v-if="driveRelay"
+          class="mt-3 rounded-md border p-3 text-sm"
+          :class="darkMode ? 'border-gray-700 text-gray-200' : 'border-gray-200 text-gray-700'"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-medium break-all">{{ driveRelay.name }}</span>
+            <span>{{ driveRelayPhaseText }}</span>
+          </div>
+          <div class="mt-2 h-2 rounded-full overflow-hidden" :class="darkMode ? 'bg-gray-700' : 'bg-gray-200'">
+            <div class="h-full bg-blue-600 transition-all" :style="{ width: driveRelayPercent + '%' }"></div>
+          </div>
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              段 {{ Math.min(driveRelay.seg || 0, driveRelay.segCount || 0) }}/{{ driveRelay.segCount || "-" }}
+              · 已搬运 {{ driveRelay.consumedSegs || 0 }} 段
+              · {{ formatMB(driveRelay.offset) }} / {{ formatMB(driveRelay.size) }}
+              <template v-if="driveRelay.phase === 'uploading'">· 本段 {{ driveRelay.segPercent || 0 }}%</template>
+            </span>
+            <button
+              v-if="driveRelay.error && !isUploading"
+              @click="retryDriveRelay"
+              class="px-3 py-1 text-sm font-medium rounded-md bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+            >
+              重试中转
+            </button>
+          </div>
+          <p v-if="driveRelay.error" class="mt-2 text-red-500 break-all">{{ driveRelay.error }}</p>
+        </div>
+        <p v-if="errorMessage" class="mt-3 text-sm text-red-500 break-all">{{ errorMessage }}</p>
       </div>
 
       <!-- 底部操作栏 -->
@@ -131,6 +163,13 @@ import { resolveDriverByConfigId } from "@/modules/storage-core/drivers/registry
 import { useShareUploadController } from "@/modules/upload";
 import { normalizeFsPath } from "@/utils/fsPathUtils.js";
 import { resolveTelegramStagingRoute } from "@/modules/fs/telegramStagingRoute.js";
+import {
+  DRIVE_RELAY_THRESHOLD_BYTES,
+  isDriveMountPath,
+  parseDriveTarget,
+  getDriveRelayKey,
+  runDriveRelayUpload,
+} from "@/modules/fs/driveStagingUpload.js";
 
 // 导入插件管理器
 import { createUppyPluginManager } from "@/modules/storage-core/uppy/UppyPluginManager.js";
@@ -190,6 +229,32 @@ const canUseForm = ref(true);
 const currentDriverType = ref(null);
 const errorMessage = ref("");
 const isUploading = ref(false);
+// Drive 大文件 R2 分段中转状态（进度面板 + 失败重试）
+const driveRelay = ref(null);
+let driveRelayTask = null;
+let driveRelaySignal = null;
+let driveSegmentSession = null;
+const formatMB = (bytes) => `${((Number(bytes) || 0) / 1024 / 1024).toFixed(1)} MB`;
+const driveRelayPercent = computed(() => {
+  const r = driveRelay.value;
+  if (!r || !r.size) return 0;
+  if (r.phase === "done") return 100;
+  return Math.min(99, Math.floor(((r.offset || 0) / r.size) * 100));
+});
+const driveRelayPhaseText = computed(() => {
+  const phase = driveRelay.value?.phase;
+  return (
+    {
+      init: "正在创建中转任务…",
+      uploading: "正在上传分段到 R2…",
+      uploaded: "分段已上传，后台搬运中…",
+      waiting: "等待后台搬运追上…",
+      finalizing: "分段已传完，后台搬运收尾中…",
+      done: "中转完成，已存入 Drive",
+      error: "中转失败",
+    }[phase] || ""
+  );
+});
 const mediaPlugins = ref([]);
 
 // 多个上传选择对话框状态
@@ -301,6 +366,16 @@ const ensureStorageConfigForCurrentPath = async () => {
   const id = isStagingRoute.value
     ? await (async () => { await ensureMountsLoaded(); const r = getMountRootFromPath(effectiveUploadPath.value); return mountsCache.value.find((i) => i.mount_path === r)?.storage_config_id || null; })()
     : await getStorageConfigIdForCurrentPath();
+  return ensureStorageConfigById(id);
+};
+
+const ensureStorageConfigForMount = async (mountRoot) => {
+  await ensureMountsLoaded();
+  const id = mountsCache.value.find((i) => i.mount_path === mountRoot)?.storage_config_id || null;
+  return ensureStorageConfigById(id);
+};
+
+const ensureStorageConfigById = async (id) => {
   if (!id) throw new Error(t("file.messages.noStorageConfig"));
 
   // 1) 尝试通过通用 storageConfigsStore 加载配置（可能对非 admin 返回 403）
@@ -791,12 +866,162 @@ const normalizeFsUploadError = (error) => {
   return t("file.messages.uploadFailed");
 };
 
+
+/**
+ * Drive 大文件分段中转：段 Blob 经现有 R2 上传通道（无头 Uppy 会话 +
+ * multipart，与 Telegram 中转同路）传到 /r2/drive-staging/<jobId>/partNNN
+ */
+const uploadDriveSegment = async ({ blob, partName, jobId, onBytes }) => {
+  const r2ConfigId = await ensureStorageConfigForMount("/r2");
+  const session = createFsUploadSession({
+    storageConfigId: r2ConfigId,
+    fsOptions: {
+      strategy: STORAGE_STRATEGIES.PRESIGNED_MULTIPART,
+      path: `/r2/drive-staging/${jobId}`,
+    },
+    events: {
+      onProgress: (progress) => onBytes?.(progress?.percent ?? 0),
+    },
+  });
+  driveSegmentSession = session;
+  try {
+    session.addFile(
+      { data: blob, name: partName, type: "application/octet-stream" },
+      { name: partName }
+    );
+    const result = await session.start();
+    if (result?.failed?.length) {
+      throw new Error(result.failed[0]?.error?.message || "分段上传失败");
+    }
+    if (!result?.successful?.length) {
+      throw new Error("分段上传未完成（无成功记录）");
+    }
+  } finally {
+    if (driveSegmentSession === session) driveSegmentSession = null;
+    try {
+      session.destroy();
+    } catch {}
+  }
+};
+
+const runDriveRelayTask = async (task) => {
+  driveRelayTask = task;
+  driveRelaySignal = { aborted: false };
+  driveRelay.value = {
+    name: task.file.name,
+    size: task.file.size,
+    phase: "init",
+    seg: 0,
+    segCount: task.resume.segCount || 0,
+    consumedSegs: 0,
+    offset: 0,
+    segPercent: 0,
+    error: "",
+  };
+  const key = getDriveRelayKey();
+  await runDriveRelayUpload({
+    file: task.file,
+    mount: task.mount,
+    dir: task.dir,
+    key,
+    resume: task.resume,
+    signal: driveRelaySignal,
+    uploadSegment: uploadDriveSegment,
+    onProgress: (progress) => {
+      driveRelay.value = { ...driveRelay.value, ...progress, error: "" };
+    },
+  });
+  driveRelayTask = null;
+};
+
+const retryDriveRelay = async () => {
+  if (!driveRelayTask || isUploading.value) return;
+  isUploading.value = true;
+  errorMessage.value = "";
+  try {
+    await runDriveRelayTask(driveRelayTask);
+    emit("upload-success", {
+      count: 1,
+      message: "大文件中转上传完成，已存入 Drive",
+      results: [{ name: driveRelay.value?.name, size: driveRelay.value?.size }],
+    });
+  } catch (error) {
+    log.error("[Uppy] Drive 中转重试失败", error);
+    driveRelay.value = { ...driveRelay.value, phase: "error", error: error.message || String(error) };
+    errorMessage.value = error.message || String(error);
+    emit("upload-error", error);
+  } finally {
+    isUploading.value = false;
+  }
+};
+
+/** 从 Uppy 队列摘出需走 Drive 中转的大文件（小文件留在队列走原路） */
+const extractDriveRelayTasks = () => {
+  if (!isDriveMountPath(props.currentPath)) return [];
+  const target = parseDriveTarget(props.currentPath);
+  const relayFiles = uppyInstance.value
+    .getFiles()
+    .filter((file) => file.data && (file.size || file.data.size || 0) > DRIVE_RELAY_THRESHOLD_BYTES);
+  return relayFiles.map((file) => {
+    let { dir } = target;
+    let name = file.meta?.name || file.name;
+    const relativePath = file.meta?.relativePath;
+    if (typeof relativePath === "string" && relativePath.includes("/")) {
+      const parts = relativePath.split("/").filter(Boolean);
+      dir = [dir, ...parts.slice(0, -1)].filter(Boolean).join("/");
+      if (!file.meta?.name || file.meta.name === file.name) name = parts[parts.length - 1];
+    }
+    const task = {
+      file: { data: file.data, name, size: file.size || file.data.size },
+      mount: target.mount,
+      dir,
+      resume: {},
+    };
+    uppyInstance.value.removeFile(file.id);
+    return task;
+  });
+};
+
 /**
  * 开始上传
  */
 const startUpload = async () => {
   if (!uppyInstance.value || !canStartUpload.value || isUploading.value) {
     return;
+  }
+
+  // Drive 大文件（>80MB）先走 R2 分段中转；小文件留在队列走原路
+  const relayTasks = extractDriveRelayTasks();
+  if (relayTasks.length) {
+    isUploading.value = true;
+    errorMessage.value = "";
+    let relayDone = 0;
+    for (const task of relayTasks) {
+      try {
+        await runDriveRelayTask(task);
+        relayDone += 1;
+      } catch (error) {
+        log.error("[Uppy] Drive 中转上传失败", error);
+        driveRelayTask = task;
+        driveRelay.value = { ...driveRelay.value, phase: "error", error: error.message || String(error) };
+        errorMessage.value = error.message || String(error);
+        emit("upload-error", error);
+        break;
+      }
+    }
+    isUploading.value = false;
+    if (driveRelaySignal?.aborted) return;
+    if (!uppyInstance.value.getFiles().length) {
+      if (relayDone > 0 && relayDone === relayTasks.length) {
+        emit("upload-success", {
+          count: relayDone,
+          message: `大文件中转上传完成：成功 ${relayDone} 个，已存入 Drive`,
+          results: relayTasks.map((task) => ({ name: task.file.name, size: task.file.size })),
+        });
+      }
+      return;
+    }
+    // 还有小文件，继续走原上传流程
   }
 
   try {
@@ -860,6 +1085,10 @@ const startUpload = async () => {
 };
 
 const closeModal = () => {
+  if (driveRelaySignal) driveRelaySignal.aborted = true;
+  try {
+    driveSegmentSession?.cancel?.();
+  } catch {}
   if (uppyInstance.value) {
     uppyInstance.value.cancelAll?.();
     uppyInstance.value.clear();
