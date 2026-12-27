@@ -17,7 +17,7 @@
           <div class="mb-4">
             <label class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300"> 文件名 </label>
             <input
-              type="password" autocomplete="new-password"
+              type="text"
               class="w-full px-3 py-2 border rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm disabled:opacity-70 bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white"
               disabled
               :value="fileData.filename"
@@ -81,7 +81,7 @@
           <div class="mb-4">
             <label class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300"> 访问密码 </label>
             <input
-              type="text"
+              type="password" autocomplete="new-password"
               class="w-full px-3 py-2 border rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white"
               v-model="fileData.password"
               placeholder="留空则不修改密码"

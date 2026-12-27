@@ -235,6 +235,11 @@ const isDev = import.meta.env.DEV;
     return footerMarkdown && footerMarkdown.trim();
   });
 
+  // 页脚版权年份动态化：已保存配置里的旧年份渲染时替换为当前年份
+  const footerContent = computed(() =>
+    String(siteConfigStore.siteFooterMarkdown || "").replace(/(©|Copyright)\s*\d{4}/gi, `$1 ${new Date().getFullYear()}`)
+  );
+
   // 切换移动端菜单状态
   const toggleMobileMenu = () => {
     isMobileMenuOpen.value = !isMobileMenuOpen.value;
@@ -380,7 +385,7 @@ const isDev = import.meta.env.DEV;
 
     <footer v-if="shouldShowFooter" class="shell-footer">
       <div class="footer-inner">
-        <FooterMarkdownRenderer :content="siteConfigStore.siteFooterMarkdown" :dark-mode="isDarkMode" />
+        <FooterMarkdownRenderer :content="footerContent" :dark-mode="isDarkMode" />
       </div>
     </footer>
 

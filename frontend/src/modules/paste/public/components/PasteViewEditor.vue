@@ -59,6 +59,7 @@
               type="text"
               class="form-input w-full rounded-md shadow-sm"
               :class="getInputClasses(darkMode)"
+              maxlength="100"
               placeholder="为文本分享添加一个标题（可选）"
               v-model="editForm.title"
             />

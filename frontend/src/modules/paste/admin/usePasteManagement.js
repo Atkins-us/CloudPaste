@@ -320,11 +320,11 @@ export function usePasteManagement(options = {}) {
       return;
     }
 
-    // 从列表中查找完整对象以获取 plain_password
+    // 从列表中查找完整对象以获取后端下发的短期令牌直链
     const pasteObj = pastes.value.find((item) => item.slug === slug);
 
     try {
-      const rawLink = pasteService.getRawPasteUrl(slug, pasteObj?.plain_password || null);
+      const rawLink = pasteService.getRawPasteUrl(slug, { accessToken: pasteObj?.accessToken, rawUrl: pasteObj?.rawUrl });
       const ok = await copyToClipboard(rawLink);
       if (ok) {
         copiedRawTexts[slug] = true;

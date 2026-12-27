@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-sm w-full mx-auto p-5 border rounded-lg shadow-sm bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700">
+  <div :key="shakeKey" class="max-w-sm w-full mx-auto p-5 border rounded-lg shadow-sm bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700" :class="shakeKey ? 'cp-shake' : ''">
     <h3 class="text-lg font-medium mb-4 text-gray-900 dark:text-white">{{ t("fileView.password.title") }}</h3>
     <p class="mb-4 text-sm text-gray-600 dark:text-gray-300">{{ t("fileView.password.description") }}</p>
 
@@ -16,6 +16,7 @@
             :placeholder="t('fileView.password.placeholder')"
             class="block w-full px-3 py-2 rounded-md shadow-sm border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white dark:bg-gray-700 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 dark:focus:ring-offset-gray-800 password-input"
             :disabled="loading"
+            :aria-invalid="!!error"
           />
           <button
             type="button"
@@ -27,7 +28,7 @@
           </button>
         </div>
         <!-- 错误提示 -->
-        <p v-if="error" class="mt-2 text-sm text-red-500 dark:text-red-400">{{ error }}</p>
+        <p class="mt-2 text-sm text-red-500 dark:text-red-400 min-h-[1.25rem]" role="alert">{{ error }}</p>
       </div>
 
       <!-- 提交按钮 -->
@@ -47,7 +48,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from "vue";
+import { ref, watch, nextTick } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFileshareService } from "@/modules/fileshare/fileshareService.js";
 import { ApiStatus } from "@/api/ApiStatus"; // 导入API状态码常量
@@ -83,6 +84,7 @@ const password = ref("");
 const loading = ref(false);
 const error = ref("");
 const showPassword = ref(false);
+const shakeKey = ref(0); // 密码错误抖动触发计数
 
 // 切换密码可见性
 const togglePasswordVisibility = () => {
@@ -113,8 +115,8 @@ const verifyPassword = async () => {
       // 401 Unauthorized - 密码错误
       error.value = "密码错误，请重新输入";
     } else if (err.status === ApiStatus.GONE || err.response?.status === ApiStatus.GONE || err.code === ApiStatus.GONE) {
-      // 410 Gone - 资源已过期
-      error.value = "此文件已过期或不可访问";
+      // 410 Gone - 后端文案能区分时如实转述
+      error.value = goneMessage(err.message);
     } else if (err.status === ApiStatus.NOT_FOUND || err.response?.status === ApiStatus.NOT_FOUND || err.code === ApiStatus.NOT_FOUND) {
       // 404 Not Found - 资源不存在
       error.value = "此文件不存在或已被删除";
@@ -124,7 +126,7 @@ const verifyPassword = async () => {
       if (msg.includes("密码不正确") || msg.includes("密码错误")) {
         error.value = t("fileView.password.error");
       } else if (msg.includes("已过期") || msg.includes("达到最大查看次数") || msg.includes("410")) {
-        error.value = "此文件已过期或不可访问";
+        error.value = goneMessage(msg);
       } else if (msg.includes("不存在") || msg.includes("已被删除") || msg.includes("404")) {
         error.value = "此文件不存在或已被删除";
       } else {
@@ -133,7 +135,19 @@ const verifyPassword = async () => {
     }
   } finally {
     loading.value = false;
+    if (error.value) {
+      shakeKey.value += 1;
+      nextTick(() => document.getElementById("password")?.focus());
+    }
   }
+};
+
+// 410 文案：明确达到上限/已过期才分别提示，否则只说不可访问
+const goneMessage = (msg = "") => {
+  const m = String(msg || "");
+  if (m.includes("已达到最大查看次数") && !m.includes("或")) return "此文件已达到最大查看次数，无法再查看";
+  if (m.includes("已过期") && !m.includes("最大查看")) return "此文件已过期，无法再查看";
+  return "此文件已不可访问";
 };
 
 // 清除表单
@@ -171,4 +185,7 @@ input:focus{outline:none;border-color:var(--cp-brand-1);box-shadow:var(--cp-ring
 button{background:var(--cp-brand-grad);border-radius:var(--cp-radius);box-shadow:0 10px 28px rgba(99,102,241,.35);transition:background-color var(--cp-dur-fast) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease),color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease)}
 button:hover{transform:translateY(-1px);filter:brightness(1.06)}
 button:active{transform:scale(.98)}
+.cp-shake{animation:cp-shake .4s var(--cp-ease)}
+@keyframes cp-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){.cp-shake{animation:none}}
 </style>

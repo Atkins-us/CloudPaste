@@ -591,9 +591,11 @@ const setupCodeBlockCollapse = () => {
     // 提取语言名称
     const language = languageClass ? languageClass.replace("language-", "") : "代码";
 
-    // 计算代码行数，如果超过一定行数或长度则默认折叠
-    const codeText = codeBlock.textContent || "";
-    const lineCount = (codeText.match(/\n/g) || []).length + 1;
+    // 计算代码行数：剔除 hljs 行号列文本与末尾换行，否则行数虚高
+    const codeClone = codeBlock.cloneNode(true);
+    codeClone.querySelectorAll(".vditor-linenumber").forEach((el) => el.remove());
+    const codeText = (codeClone.textContent || "").replace(/\n$/, "");
+    const lineCount = codeText ? codeText.split("\n").length : 0;
     const isLargeCodeBlock = lineCount > 15 || codeText.length > 2000;
 
     // 创建details和summary元素

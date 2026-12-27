@@ -1,5 +1,7 @@
 <template>
   <div class="vditor-editor-wrapper">
+    <!-- 工具栏操作提示（无选区/无光标时给出反馈，不再静默无响应） -->
+    <div v-if="toolbarHint" class="cp-toolbar-hint" role="status">{{ toolbarHint }}</div>
     <!-- 纯文本编辑器 (在纯文本模式下显示) -->
     <textarea
       v-if="isPlainTextMode"
@@ -132,6 +134,100 @@ const originalPlainTextContent = ref("");
 // 内容变化缓存
 let lastKnownValue = "";
 
+// 工具栏提示（自动消失）
+const toolbarHint = ref("");
+let toolbarHintTimer = null;
+const showToolbarHint = (msg) => {
+  toolbarHint.value = msg;
+  clearTimeout(toolbarHintTimer);
+  toolbarHintTimer = setTimeout(() => (toolbarHint.value = ""), 2600);
+};
+
+// 字数统计：不含空白与 Markdown 标记（Vditor 自带 text 计数含标记与行号，口径不准）
+const countWords = (md) => {
+  const text = String(md || "")
+    .replace(/^\s*(```|~~~).*$/gm, "")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
+    .replace(/[*_~`#>|]/g, "")
+    .replace(/\s+/g, "");
+  return [...text].length;
+};
+const updateCounter = () => {
+  const el = document.getElementById(vditorId)?.querySelector(".vditor-counter");
+  if (el && editor && typeof editor.getValue === "function") {
+    el.textContent = `${countWords(editor.getValue())} 字`;
+    el.setAttribute("aria-label", "字数（不含空白与 Markdown 标记）");
+    el.title = "字数（不含空白与 Markdown 标记）";
+  }
+};
+
+// IR/WYSIWYG 会自动补闭合围栏，用户再手动敲一个闭合围栏会多出空块：
+// 围栏行数为奇数且文末是紧贴上一闭合围栏的游离围栏时，去掉它（SV 模式不处理）
+const cleanDanglingFence = (content) => {
+  const mode = editor?.getCurrentMode?.();
+  if (mode !== "ir" && mode !== "wysiwyg") return content;
+  const lines = String(content || "").split("\n");
+  let last = lines.length - 1;
+  while (last >= 0 && lines[last].trim() === "") last -= 1;
+  if (last < 1 || lines[last].trim() !== "```" || lines[last - 1].trim() !== "```") return content;
+  const fenceCount = lines.filter((l) => /^\s*(```|~~~)/.test(l)).length;
+  if (fenceCount % 2 === 0) return content;
+  lines.splice(last, 1);
+  return lines.join("\n");
+};
+
+// 工具栏 tooltip 补齐 + 公众号/知乎等按钮补 title（重挂载后同样生效）
+const TOOLBAR_LABELS = {
+  emoji: "表情", headings: "标题", bold: "加粗", italic: "斜体", strike: "删除线", link: "链接",
+  list: "无序列表", "ordered-list": "有序列表", check: "任务列表", outdent: "减少缩进", indent: "增加缩进",
+  quote: "引用", line: "分割线", code: "代码块", "inline-code": "行内代码",
+  "insert-before": "在上方插入行", "insert-after": "在下方插入行", table: "表格",
+  undo: "撤销", redo: "重做", fullscreen: "全屏", "edit-mode": "编辑模式", both: "分屏预览",
+  outline: "大纲", preview: "预览", export: "导出", help: "帮助",
+  desktop: "桌面预览", tablet: "平板预览", mobile: "手机预览", "mp-wechat": "复制到公众号", zhihu: "复制到知乎",
+};
+const enhanceToolbar = () => {
+  const container = document.getElementById(vditorId);
+  if (!container) return;
+  container.querySelectorAll(".vditor-toolbar button, .vditor-preview__action button").forEach((btn) => {
+    const type = btn.getAttribute("data-type") || "";
+    const label = btn.getAttribute("aria-label") || btn.title || TOOLBAR_LABELS[type];
+    if (label) {
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+    }
+  });
+  updateCounter();
+};
+
+// 工具栏点击拦截：无光标时提示并聚焦；无选区插入链接时给可见占位文字
+const NEEDS_CURSOR = ["bold", "italic", "strike", "link", "list", "ordered-list", "check", "quote", "code", "inline-code", "table", "line", "headings", "emoji", "insert-before", "insert-after", "outdent", "indent"];
+const onToolbarClickCapture = (e) => {
+  const btn = e.target.closest?.(".vditor-toolbar button[data-type]");
+  if (!btn || !editor) return;
+  const type = btn.getAttribute("data-type");
+  const container = document.getElementById(vditorId);
+  const sel = window.getSelection();
+  const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  const inEditor = !!(range && container && container.contains(range.startContainer) && !btn.contains(range.startContainer));
+  if (!inEditor && NEEDS_CURSOR.includes(type)) {
+    showToolbarHint("请先点击编辑区放置光标（或选中文字），再使用工具栏");
+    editor.focus?.();
+    return;
+  }
+  if (type === "link" && inEditor && range.collapsed && typeof editor.insertMD === "function") {
+    e.preventDefault();
+    e.stopPropagation();
+    editor.insertMD("[链接文字](https://)");
+    showToolbarHint("已插入链接占位，请把「链接文字」和地址改成你的内容");
+  } else if (["bold", "italic", "strike", "inline-code"].includes(type) && inEditor && range.collapsed) {
+    showToolbarHint("未选中文字：已插入格式标记，在标记中间输入即可");
+  }
+};
+
 // 获取编辑器配置
 const getEditorConfig = () => {
   // 编辑器主题：只有 "classic" 和 "dark"
@@ -260,6 +356,7 @@ const getEditorConfig = () => {
     counter: {
       enable: !props.miniMode, // Mini 模式不显示计数器
       type: "text",
+      after: () => updateCounter(),
     },
     tab: "\t",
     indent: {
@@ -267,7 +364,7 @@ const getEditorConfig = () => {
       codeBlock: 4,
     },
     preview: {
-      delay: props.miniMode ? 300 : 800, // Mini 模式更快的预览响应
+      delay: 100, // 近即时预览（原 800ms 明显滞后）
       maxWidth: 800,
       mode: "both",
       theme: {
@@ -335,12 +432,19 @@ const getEditorConfig = () => {
           },
         },
     after: () => {
+      enhanceToolbar();
       emit("editor-ready", editor);
     },
     input: () => {
       try {
         if (editor && editor.getValue && typeof editor.getValue === "function") {
-          const content = editor.getValue();
+          let content = editor.getValue();
+          const cleaned = cleanDanglingFence(content);
+          if (cleaned !== content) {
+            content = cleaned;
+            editor.setValue(content);
+            editor.focus?.();
+          }
           if (content !== lastKnownValue) {
             lastKnownValue = content;
             emit("update:modelValue", content);
@@ -377,6 +481,10 @@ const initEditor = async () => {
 
     if (isUnmounted) return;
     editor = new VditorConstructor(vditorId, config);
+    if (!vditorContainer.dataset.cpToolbarBound) {
+      vditorContainer.dataset.cpToolbarBound = "1";
+      vditorContainer.addEventListener("click", onToolbarClickCapture, true);
+    }
   } catch (error) {
     log.error("Vditor编辑器初始化失败:", error);
   }
@@ -623,7 +731,15 @@ defineExpose({
 <style scoped>
 .vditor-editor-wrapper {
   width: 100%;
+  position: relative;
 }
+.cp-toolbar-hint{position:absolute;top:52px;left:50%;transform:translateX(-50%);z-index:40;padding:.55rem 1rem;border-radius:999px;background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-2);color:var(--cp-text);font-size:.85rem;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;animation:cp-hint-in var(--cp-dur) var(--cp-ease) both}
+@keyframes cp-hint-in{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+/* 公众号/知乎按钮始终带文字标签（不依赖挂载时机） */
+:deep(.vditor-preview__action button[data-type="mp-wechat"]),
+:deep(.vditor-preview__action button[data-type="zhihu"]){display:inline-flex;align-items:center;gap:4px;width:auto;padding:0 8px}
+:deep(.vditor-preview__action button[data-type="mp-wechat"]::after){content:"公众号";font-size:12px}
+:deep(.vditor-preview__action button[data-type="zhihu"]::after){content:"知乎";font-size:12px}
 
 /* 纯文本编辑器样式 */
 textarea {

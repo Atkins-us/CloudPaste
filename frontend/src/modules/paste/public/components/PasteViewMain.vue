@@ -1,7 +1,7 @@
 <script setup>
 // PasteViewMain组件 - 主组件，整合各个功能模块
 // 负责协调预览、大纲和编辑功能，管理全局状态和数据流
-import { ref, computed, onMounted, onBeforeUnmount, watch, defineAsyncComponent } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, watch, defineAsyncComponent, nextTick } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useEventListener } from "@vueuse/core";
 
@@ -80,6 +80,21 @@ const outlineTreeData = ref([]); // 树形结构大纲数据
 
 // 标记是否通过取消按钮退出编辑模式
 const isCancelling = ref(false);
+// 密码错误抖动触发计数（每次失败 +1，靠 key 重挂载重播动画）
+const passwordShakeKey = ref(0);
+// 正文首个 H1 与分享标题相同时隐藏页头 H1，避免标题重复出现两次
+const contentFirstHeading = computed(() => {
+  const m = String(paste.value?.content || "").match(/^\s{0,3}#\s+(.+?)\s*#*\s*$/m);
+  return m ? m[1].trim() : "";
+});
+const showPageTitle = computed(() => {
+  const title = String(paste.value?.title || "").trim();
+  return !title || title !== contentFirstHeading.value;
+});
+// 剩余查看次数不为负
+const remainingViews = computed(() =>
+  paste.value?.max_views ? Math.max(0, paste.value.max_views - (paste.value.views || 0)) : null
+);
 
 // 权限检查逻辑已移至认证Store，这里只需要检查创建者状态
 
@@ -221,8 +236,8 @@ const loadPaste = async (password = null) => {
       // 确保密码输入框仍然显示
       needPassword.value = true;
     } else if (err.status === ApiStatus.GONE || err.response?.status === ApiStatus.GONE || err.code === ApiStatus.GONE) {
-      // 410 Gone - 资源已过期或达到最大查看次数
-      error.value = "此文本分享已不可访问：达到最大查看次数或已过期";
+      // 410 Gone - 后端文案能区分时如实转述，不能区分时不臆测原因
+      error.value = goneMessage(err.message);
       needPassword.value = false;
     } else if (err.status === ApiStatus.NOT_FOUND || err.response?.status === ApiStatus.NOT_FOUND || err.code === ApiStatus.NOT_FOUND) {
       // 404 Not Found - 资源不存在
@@ -235,7 +250,7 @@ const loadPaste = async (password = null) => {
         // 确保密码输入框仍然显示
         needPassword.value = true;
       } else if (err.message && (err.message.includes("文本分享已过期") || err.message.includes("最大查看次数") || err.message.includes("410"))) {
-        error.value = "此文本分享已不可访问：达到最大查看次数或已过期";
+        error.value = goneMessage(err.message);
         needPassword.value = false;
       } else if (err.message && (err.message.includes("找不到") || err.message.includes("不存在") || err.message.includes("404"))) {
         error.value = "此文本分享不存在或已被删除";
@@ -249,6 +264,14 @@ const loadPaste = async (password = null) => {
   } finally {
     loading.value = false;
   }
+};
+
+// 410 文案：后端明确说达到上限/已过期才分别提示，合并文案只说不可访问
+const goneMessage = (msg = "") => {
+  const m = String(msg || "");
+  if (m.includes("已达到最大查看次数") && !m.includes("或")) return "此文本分享已达到最大查看次数，无法再查看";
+  if (m.includes("已过期") && !m.includes("最大查看")) return "此文本分享已过期，无法再查看";
+  return "此文本分享已不可访问";
 };
 
 // 提取文档大纲 - 由预览组件渲染完成后调用
@@ -455,6 +478,7 @@ const cancelEdit = () => {
 const submitPassword = async () => {
   if (!passwordInput.value) {
     error.value = "请输入密码";
+    passwordShakeKey.value += 1;
     return;
   }
 
@@ -467,6 +491,10 @@ const submitPassword = async () => {
     // 如果验证通过（没有触发requiresPassword），清空密码字段
     if (!needPassword.value) {
       passwordInput.value = "";
+    } else if (error.value) {
+      // 密码错误：抖动卡片给出明确反馈（key 重挂载后恢复焦点）
+      passwordShakeKey.value += 1;
+      nextTick(() => document.getElementById("password")?.focus());
     }
   } catch (err) {
     // 错误处理已在loadPaste中完成，不需要额外处理
@@ -499,33 +527,10 @@ const copyContentToClipboard = async () => {
   }
 };
 
-// 复制原始文本链接到剪贴板
-const copyRawLink = async () => {
-  if (!paste.value || !paste.value.slug) {
-    error.value = "没有可复制的原始链接";
-    return;
-  }
-
-  try {
-    // 从getRawPasteUrl获取原始链接
-    const rawLink = pasteService.getRawPasteUrl(paste.value.slug, paste.value.plain_password || null);
-
-    // 复制链接到剪贴板
-    const success = await copyToClipboard(rawLink);
-
-    if (success) {
-      error.value = "复制成功：原始链接已复制到剪贴板";
-      setTimeout(() => {
-        error.value = "";
-      }, 3000);
-    } else {
-      throw new Error("复制失败");
-    }
-  } catch (e) {
-    log.error("复制失败:", e);
-    error.value = "复制失败，请手动复制原始链接";
-  }
-};
+// raw：在新标签打开原始文本（此前点击只是复制链接，与按钮语义不符）
+const rawUrl = computed(() =>
+  paste.value?.slug ? pasteService.getRawPasteUrl(paste.value.slug, { accessToken: paste.value.accessToken, rawUrl: paste.value.rawUrl }) : ""
+);
 
 // 切换调试信息显示 - 开发辅助功能
 const toggleDebug = () => {
@@ -550,6 +555,10 @@ const togglePasswordVisibility = () => {
 const toggleTextMode = (isPlainText) => {
   hasUserSelectedTextMode.value = true;
   isPlainTextMode.value = isPlainText;
+  // 纯文本没有标题结构，大纲模式下切 TXT 时回到预览，避免点了没反应
+  if (isPlainText && viewMode.value === "outline") {
+    viewMode.value = "preview";
+  }
   debugLog(enableDebug.value, isDev, isPlainText ? "切换到TXT模式" : "切换到MD渲染模式");
 };
 
@@ -594,8 +603,8 @@ onBeforeUnmount(() => {
 
       <!-- 标题与可见性信息 - 仅在非密码保护状态下显示 -->
       <div v-if="paste && !needPassword" class="mb-3">
-        <div class="flex items-center flex-wrap gap-2">
-          <h1 class="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white">
+        <div class="flex items-center flex-wrap gap-2 min-w-0">
+          <h1 v-if="showPageTitle" class="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white break-words [overflow-wrap:anywhere] min-w-0 max-w-full">
             {{ paste.title || paste.slug || '未命名文本' }}
           </h1>
           <span
@@ -628,7 +637,7 @@ onBeforeUnmount(() => {
 
       <!-- 密码输入区域 - 用于访问受密码保护的内容 -->
       <div v-else-if="needPassword" class="py-6 px-4 flex justify-center">
-        <div class="max-w-sm w-full p-5 border rounded-lg shadow-sm" :class="darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'">
+        <div :key="passwordShakeKey" class="max-w-sm w-full p-5 border rounded-lg shadow-sm" :class="[darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200', passwordShakeKey ? 'cp-shake' : '']">
           <h3 class="text-lg font-medium mb-4" :class="darkMode ? 'text-white' : 'text-gray-900'">此内容需要密码访问</h3>
           <p class="mb-4 text-sm" :class="darkMode ? 'text-gray-300' : 'text-gray-600'">此文本分享已被密码保护，请输入密码查看内容</p>
 
@@ -644,6 +653,7 @@ onBeforeUnmount(() => {
                 class="block w-full px-3 py-2 rounded-md shadow-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 password-input"
                 :class="darkMode ? 'bg-gray-700 border-gray-600 text-white focus:ring-offset-gray-800' : 'border-gray-300 text-gray-900 focus:ring-offset-white'"
                 placeholder="请输入密码"
+                :aria-invalid="!!error"
               />
               <button
                 type="button"
@@ -654,8 +664,8 @@ onBeforeUnmount(() => {
                 <IconEye v-else size="md" class="h-5 w-5" />
               </button>
             </div>
-            <!-- 显示密码错误消息 -->
-            <p v-if="error" class="mt-2 text-sm text-red-500 dark:text-red-400">{{ error }}</p>
+            <!-- 显示密码错误消息（预留高度，出现时不顶动卡片） -->
+            <p class="mt-2 text-sm text-red-500 dark:text-red-400 min-h-[1.25rem]" role="alert">{{ error }}</p>
           </div>
 
           <button
@@ -669,8 +679,8 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- 成功消息显示 - 独立显示，不影响内容区域 -->
-      <div v-if="error && error.includes('成功')" class="mt-4 p-4 rounded-md" :class="darkMode ? 'bg-green-900/30' : 'bg-green-50'">
-        <div class="text-sm" :class="darkMode ? 'text-green-200' : 'text-green-700'">{{ error }}</div>
+      <div v-if="error && error.includes('成功')" class="cp-copy-toast" role="status">
+        <div class="text-sm">{{ error }}</div>
       </div>
 
       <!-- 文本内容显示区域 - 主要内容容器 -->
@@ -688,11 +698,11 @@ onBeforeUnmount(() => {
                 class="ml-2"
                 :class="[
                   darkMode ? 'text-white' : 'text-gray-900',
-                  paste.max_views - paste.views <= 5 ? 'text-amber-500' : '',
-                  paste.max_views - paste.views <= 1 ? 'text-red-500' : '',
+                  remainingViews <= 5 ? 'text-amber-500' : '',
+                  remainingViews <= 1 ? 'text-red-500' : '',
                 ]"
               >
-                {{ paste.max_views - paste.views }}
+                {{ remainingViews }}
               </span>
             </div>
           </div>
@@ -701,8 +711,10 @@ onBeforeUnmount(() => {
         <!-- 视图模式切换和操作按钮区域 -->
         <div class="mb-4 flex items-center justify-between flex-wrap gap-2">
           <!-- 视图模式切换按钮组 - 在编辑模式下隐藏 -->
-          <div v-if="viewMode !== 'edit'" class="flex border rounded-md overflow-hidden" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
+          <div v-if="viewMode !== 'edit'" class="flex flex-wrap items-center gap-2">
+          <div class="flex border rounded-md overflow-hidden" role="group" aria-label="视图" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
             <button
+              :aria-pressed="viewMode === 'preview'"
               @click="switchViewMode('preview')"
               class="px-3 py-1.5 text-sm font-medium"
               :class="[
@@ -718,6 +730,7 @@ onBeforeUnmount(() => {
               预览
             </button>
             <button
+              :aria-pressed="viewMode === 'outline'"
               @click="switchViewMode('outline')"
               class="px-3 py-1.5 text-sm font-medium"
               :class="[
@@ -732,8 +745,11 @@ onBeforeUnmount(() => {
             >
               大纲
             </button>
-            <!-- 纯文本/Markdown切换按钮组 -->
+          </div>
+          <!-- 纯文本/Markdown切换按钮组（与视图组分开，避免多按钮同时选中） -->
+          <div class="flex border rounded-md overflow-hidden" role="group" aria-label="显示格式" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
             <button
+              :aria-pressed="!isPlainTextMode"
               @click="toggleTextMode(false)"
               class="px-3 py-1.5 text-sm font-medium"
               :class="[
@@ -749,6 +765,7 @@ onBeforeUnmount(() => {
               MD
             </button>
             <button
+              :aria-pressed="isPlainTextMode"
               @click="toggleTextMode(true)"
               class="px-3 py-1.5 text-sm font-medium"
               :class="[
@@ -763,6 +780,7 @@ onBeforeUnmount(() => {
             >
               TXT
             </button>
+          </div>
           </div>
           <!-- 编辑模式下显示固定标题 -->
           <div v-else class="text-sm font-medium" :class="darkMode ? 'text-gray-300' : 'text-gray-700'">编辑模式 - 请使用下方按钮保存或取消</div>
@@ -779,15 +797,18 @@ onBeforeUnmount(() => {
               复制内容
             </button>
 
-            <!-- 复制原始链接按钮 -->
-            <button
+            <!-- raw：新标签打开原始文本 -->
+            <a
               v-if="paste && paste.slug"
-              @click="copyRawLink"
+              :href="rawUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="在新标签打开原始文本"
               class="px-4 py-1.5 text-sm font-medium border rounded-md"
               :class="darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-800' : 'border-gray-300 text-gray-700 hover:bg-gray-50'"
             >
               raw
-            </button>
+            </a>
 
             <!-- 编辑按钮 - 管理员和有权限的API密钥创建者可见 -->
             <button
@@ -845,6 +866,7 @@ onBeforeUnmount(() => {
           <!-- 常规预览模式 - 显示Markdown渲染结果 -->
           <div v-if="viewMode === 'preview'" class="p-6">
             <PasteViewPreview
+              :key="isPlainTextMode ? 'txt' : 'md'"
               ref="previewRef"
               :dark-mode="darkMode"
               :content="paste.content"
@@ -869,6 +891,7 @@ onBeforeUnmount(() => {
               <template #content>
                 <div class="content-scroll flex-1 p-4 overflow-y-auto md:absolute md:inset-0">
                   <PasteViewPreview
+                    :key="isPlainTextMode ? 'txt' : 'md'"
                     :dark-mode="darkMode"
                     :content="paste.content"
                     :is-dev="isDev"
@@ -933,4 +956,9 @@ button:hover{transform:translateY(-1px)}
 button:active{transform:scale(.98)}
 .bg-blue-600,.bg-indigo-600,.bg-primary-600{background:var(--cp-brand-grad);color:#fff;box-shadow:0 10px 28px rgba(99,102,241,.32)}
 .bg-gray-100{background:var(--cp-track);border:1px solid var(--cp-border-soft)}
+.cp-shake{animation:cp-shake .4s var(--cp-ease)}
+@keyframes cp-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){.cp-shake{animation:none}}
+.cp-copy-toast{position:fixed;left:50%;bottom:calc(24px + var(--cp-safe-b,0px));transform:translateX(-50%);z-index:90;padding:.7rem 1.1rem;border-radius:999px;background:var(--cp-surface);border:1px solid var(--cp-border);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--cp-elev-2);color:var(--cp-text);animation:cp-toast-in var(--cp-dur) var(--cp-ease) both;max-width:min(92vw,480px);text-align:center}
+@keyframes cp-toast-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 </style>
