@@ -134,6 +134,17 @@ export function useStorageConfigManagement(options = {}) {
    * @param {Object} options - 可选配置
    * @param {boolean} options.silent - 是否静默加载（不触发全局 loading 状态）
    */
+  const normalizeConfigFlags = (items) =>
+    (Array.isArray(items) ? items : []).map((config) => ({
+      ...config,
+      is_default:
+        config?.is_default === 1 ||
+        config?.is_default === true ||
+        config?.is_default === "1" ||
+        config?.isDefault === true ||
+        config?.isDefault === 1,
+    }));
+
   const loadStorageConfigs = async (options = {}) => {
     const { silent = false } = options;
 
@@ -141,7 +152,7 @@ export function useStorageConfigManagement(options = {}) {
     if (silent) {
       try {
         const { items } = await getStorageConfigs();
-        storageConfigs.value = items;
+        storageConfigs.value = normalizeConfigFlags(items);
         base.updatePagination({ total: filteredTotal.value }, "page");
         base.updateLastRefreshTime();
       } catch (error) {
@@ -155,7 +166,7 @@ export function useStorageConfigManagement(options = {}) {
     return await base.withLoading(async () => {
       try {
         const { items } = await getStorageConfigs();
-        storageConfigs.value = items;
+        storageConfigs.value = normalizeConfigFlags(items);
         base.updatePagination({ total: filteredTotal.value }, "page");
         base.updateLastRefreshTime();
       } catch (error) {

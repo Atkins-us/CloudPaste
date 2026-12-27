@@ -45,17 +45,28 @@
             </div>
             <div>
               <h2 class="text-base font-semibold" :class="darkMode ? 'text-white' : 'text-gray-900'">
-                {{ t("admin.preview.textTypes") }}
+                {{ bi("文件类型", "File types") }}
               </h2>
               <p class="text-xs" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
-                {{ t("admin.preview.textTypesHelp") }}
+                {{ bi("按扩展名决定使用哪种预览器，逗号分隔", "Extensions (comma-separated) mapped to each previewer") }}
               </p>
             </div>
+            <button
+              type="button"
+              class="ml-auto p-1.5 rounded-md transition-colors"
+              :class="darkMode ? 'text-gray-400 hover:bg-gray-700' : 'text-gray-500 hover:bg-gray-100'"
+              :title="fileTypesCollapsed ? bi('展开', 'Expand') : bi('折叠', 'Collapse')"
+              :aria-label="fileTypesCollapsed ? bi('展开', 'Expand') : bi('折叠', 'Collapse')"
+              :aria-expanded="!fileTypesCollapsed"
+              @click="fileTypesCollapsed = !fileTypesCollapsed"
+            >
+              <IconChevronDown size="sm" class="transition-transform duration-200" :class="fileTypesCollapsed ? '-rotate-90' : ''" />
+            </button>
           </div>
         </div>
 
         <!-- 卡片内容 -->
-        <div class="p-5 space-y-4">
+        <div v-show="!fileTypesCollapsed" class="p-5 space-y-4">
           <!-- 文本文件类型 -->
           <div>
             <label class="block text-sm font-medium mb-2" :class="darkMode ? 'text-gray-200' : 'text-gray-700'">
@@ -143,7 +154,7 @@
         </div>
 
         <!-- 卡片底部：保存按钮 -->
-        <div class="px-5 py-4 border-t flex justify-end" :class="darkMode ? 'border-gray-700 bg-gray-800/30' : 'border-gray-100 bg-gray-50/50'">
+        <div v-show="!fileTypesCollapsed" class="px-5 py-4 border-t flex justify-end" :class="darkMode ? 'border-gray-700 bg-gray-800/30' : 'border-gray-100 bg-gray-50/50'">
           <button
             type="button"
             @click="handleSaveFileTypes"
@@ -181,6 +192,17 @@
                 </p>
               </div>
             </div>
+            <button
+              type="button"
+              class="p-1.5 rounded-md transition-colors flex-shrink-0 self-start sm:self-center"
+              :class="darkMode ? 'text-gray-400 hover:bg-gray-700' : 'text-gray-500 hover:bg-gray-100'"
+              :title="providersCollapsed ? bi('展开', 'Expand') : bi('折叠', 'Collapse')"
+              :aria-label="providersCollapsed ? bi('展开', 'Expand') : bi('折叠', 'Collapse')"
+              :aria-expanded="!providersCollapsed"
+              @click="providersCollapsed = !providersCollapsed"
+            >
+              <IconChevronDown size="sm" class="transition-transform duration-200" :class="providersCollapsed ? '-rotate-90' : ''" />
+            </button>
             <!-- 模式切换器 -->
             <div class="inline-flex items-center rounded-md border text-xs overflow-hidden flex-shrink-0 self-start sm:self-center" :class="darkMode ? 'border-gray-600' : 'border-gray-300'">
               <button
@@ -216,7 +238,7 @@
         </div>
 
         <!-- 卡片内容 -->
-        <div class="p-5">
+        <div v-show="!providersCollapsed" class="p-5">
           <div v-if="providerMode === providerModes.visual" class="space-y-4">
                 <!-- 空状态：居中显示，带图标和添加按钮 -->
                 <div
@@ -554,7 +576,7 @@
         </div>
 
         <!-- 卡片底部：保存按钮 -->
-        <div class="px-5 py-4 border-t flex justify-end" :class="darkMode ? 'border-gray-700 bg-gray-800/30' : 'border-gray-100 bg-gray-50/50'">
+        <div v-show="!providersCollapsed" class="px-5 py-4 border-t flex justify-end" :class="darkMode ? 'border-gray-700 bg-gray-800/30' : 'border-gray-100 bg-gray-50/50'">
           <button
             type="button"
             @click="handleSaveProviders"
@@ -591,7 +613,8 @@ import ConfirmDialog from "@/components/common/dialogs/ConfirmDialog.vue";
 import { createLogger } from "@/utils/logger.js";
 
 // 使用i18n
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const bi = (zh, en) => (locale.value?.startsWith("en") ? en : zh);
 const log = createLogger("PreviewSettingsView");
 const { getPreviewSettings, updatePreviewSettings } = useAdminSystemService();
 const { isDarkMode: darkMode } = useThemeMode();
@@ -614,6 +637,8 @@ const providerModes = Object.freeze({
 const providerMode = ref(providerModes.visual);
 const visualRules = ref([]);
 const collapsedRuleUids = ref({});
+const fileTypesCollapsed = ref(false);
+const providersCollapsed = ref(false);
 let ruleCounter = 0;
 
 const isRuleCollapsed = (rule) => Boolean(collapsedRuleUids.value[String(rule?.uid || "")]);
@@ -646,7 +671,7 @@ const getRuleSummary = (rule) => {
   const ext = String(rule?.match?.ext || "").trim();
   const regex = String(rule?.match?.regex || "").trim();
 
-  const parts = [`类型:${previewKey}`, `优先级:${priority}`];
+  const parts = [`${bi("类型", "Type")}:${previewKey}`, `${bi("优先级", "Priority")}:${priority}`];
   if (ext) parts.push(`ext:${ext}`);
   if (regex) parts.push(`regex:${regex}`);
   return parts.join(" / ");
@@ -821,7 +846,10 @@ const syncVisualRulesFromJson = (rawValue) => {
       return false;
     }
     visualRules.value = parsed.map((rule) => createRule(rule));
-    collapsedRuleUids.value = {};
+    // 默认折叠全部规则（只看摘要），避免表单过长；点规则头即可展开
+    collapsedRuleUids.value = Object.fromEntries(
+      visualRules.value.filter((rule) => rule?.uid).map((rule) => [rule.uid, true]),
+    );
     return true;
   } catch (error) {
     log.error("预览规则配置 JSON 解析失败:", error);

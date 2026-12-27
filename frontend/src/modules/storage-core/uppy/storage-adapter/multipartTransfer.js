@@ -314,7 +314,7 @@ export async function uploadPartBytes({ signature, body, onComplete, size, onPro
           return new Promise((resolve) => {
             setTimeout(() => {
               try {
-                onProgress(size);
+                onProgress({ loaded: size, total: size, lengthComputable: true });
               } catch {}
               try {
                 onComplete(existingPart.ETag);
@@ -342,7 +342,7 @@ export async function uploadPartBytes({ signature, body, onComplete, size, onPro
         return new Promise((resolve) => {
           setTimeout(() => {
             try {
-              onProgress(size);
+              onProgress({ loaded: size, total: size, lengthComputable: true });
             } catch {}
             const etag = `onedrive-part-${partNumber}`;
             try {

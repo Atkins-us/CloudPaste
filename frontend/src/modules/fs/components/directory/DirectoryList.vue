@@ -163,7 +163,7 @@
       <!-- 网格视图 - 使用 auto-fill + minmax 实现平滑响应式 -->
       <div v-else-if="viewMode === 'grid'" class="directory-grid p-4">
         <div
-          v-for="item in sortedItems"
+          v-for="item in visibleGridItems"
           :key="item.path"
           class="relative flex flex-col items-center p-2 sm:p-3 rounded-lg transition-colors hover:cursor-pointer group"
           :class="darkMode ? 'hover:bg-gray-700/50' : 'hover:bg-gray-100'"
@@ -195,6 +195,8 @@
             <button
               v-if="!item.isDirectory"
               @click.stop="handleDownload(item)"
+              :title="t('mount.fileItem.download')"
+              :aria-label="t('mount.fileItem.download')"
               class="p-1 sm:p-1 rounded-full"
               :class="darkMode ? 'hover:bg-gray-600 text-gray-300' : 'hover:bg-gray-200 text-gray-600'"
             >
@@ -205,6 +207,8 @@
             <button
               v-if="!item.isDirectory"
               @click.stop="handleGetLink(item)"
+              :title="t('mount.fileItem.getLink')"
+              :aria-label="t('mount.fileItem.getLink')"
               class="p-1 sm:p-1 rounded-full"
               :class="darkMode ? 'hover:bg-gray-600 text-gray-300' : 'hover:bg-gray-200 text-gray-600'"
             >
@@ -215,6 +219,8 @@
             <button
               v-if="!item.isDirectory"
               @click.stop="handleRename(item)"
+              :title="t('mount.fileItem.rename')"
+              :aria-label="t('mount.fileItem.rename')"
               class="p-1 sm:p-1 rounded-full"
               :class="darkMode ? 'hover:bg-gray-600 text-gray-300' : 'hover:bg-gray-200 text-gray-600'"
             >
@@ -222,17 +228,27 @@
             </button>
 
             <!-- 删除按钮 -->
-            <button @click.stop="handleDelete(item)" class="p-1 sm:p-1 rounded-full" :class="darkMode ? 'hover:bg-gray-600 text-gray-300' : 'hover:bg-gray-200 text-gray-600'">
+            <button @click.stop="handleDelete(item)" :title="`${t('mount.fileItem.delete')}: ${item.name}`" :aria-label="`${t('mount.fileItem.delete')}: ${item.name}`" class="p-1 sm:p-1 rounded-full" :class="darkMode ? 'hover:bg-gray-600 text-gray-300' : 'hover:bg-gray-200 text-gray-600'">
               <IconDelete class="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
             </button>
           </div>
 
           <!-- 文件大小与修改时间提示 -->
           <div class="mt-1 text-xs text-center" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
-            <span v-if="item.isDirectory && item.isVirtual">-</span>
+            <span v-if="item.isDirectory && (item.isVirtual || item.isMount)">{{ item.storageType || "" }}</span>
             <span v-else>{{ formatSize(item.size) }}</span>
           </div>
         </div>
+      </div>
+
+      <div v-if="viewMode === 'grid' && hasMoreGridItems" class="px-4 pb-6 flex justify-center">
+        <button
+          class="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+          :class="darkMode ? 'bg-gray-700 hover:bg-gray-600 text-gray-100' : 'bg-gray-200 hover:bg-gray-300 text-gray-800'"
+          @click="gridRenderLimit += GRID_RENDER_BATCH"
+        >
+          {{ t("mount.fileList.loadMore") }} ({{ visibleGridItems.length }}/{{ sortedItems.length }})
+        </button>
       </div>
 
       <!-- 图廊视图 -->
@@ -316,7 +332,7 @@ const validateFsItemNameDialog = createFsItemNameDialogValidator(t);
 
 // ===== 虚拟滚动配置 =====
 // 虚拟滚动阈值：超过此数量启用虚拟滚动
-const VIRTUAL_SCROLL_THRESHOLD = 500;
+const VIRTUAL_SCROLL_THRESHOLD = 80;
 // FileItem 高度（像素），包含 margin
 const FILE_ITEM_HEIGHT = 52;
 // 缓冲区项目数
@@ -399,6 +415,18 @@ const props = defineProps({
 const emit = defineEmits(["navigate", "download", "getLink", "rename", "delete", "preview", "item-select", "toggle-select-all", "show-message", "contextmenu", "load-more"]);
 
 const sortedItems = createSortedItems(computed(() => props.items));
+
+// 网格视图增量渲染：先渲染一批，避免数百项一次性挂载拖慢入场动画
+const GRID_RENDER_BATCH = 120;
+const gridRenderLimit = ref(GRID_RENDER_BATCH);
+const visibleGridItems = computed(() => sortedItems.value.slice(0, gridRenderLimit.value));
+const hasMoreGridItems = computed(() => sortedItems.value.length > gridRenderLimit.value);
+watch(
+  () => props.currentPath,
+  () => {
+    gridRenderLimit.value = GRID_RENDER_BATCH;
+  },
+);
 
 // ===== 虚拟滚动实现（Window Virtualizer 模式）=====
 // 虚拟列表容器引用（用于计算 scrollMargin）

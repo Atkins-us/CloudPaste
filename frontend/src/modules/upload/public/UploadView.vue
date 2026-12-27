@@ -78,7 +78,7 @@
       </div>
 
       <!-- 最近上传记录 -->
-      <div v-if="canLoadRecentFiles && recentFiles.length > 0" class="card recent-card p-4 sm:p-6">
+      <div v-if="canLoadRecentFiles && (recentFiles.length > 0 || loadingFiles)" class="card recent-card p-4 sm:p-6">
         <div class="section-head flex justify-between items-center mb-4">
           <h3 class="section-title text-lg font-medium">{{ t("file.recentUploads") }}</h3>
           <span class="section-note text-sm" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">{{ t("file.showingRecent") }}</span>
@@ -200,12 +200,25 @@ const loadFiles = async () => {
   }
 };
 
+// 最近上传刷新：预签名模式下 Uppy 的 complete 可能先于后端 commit
+// 建档完成触发，此时立刻拉列表会拿到旧数据且之后无人再刷新，
+// 表现为「上传成功后最近上传不自动刷新」。除立即刷新外再延迟补刷两次，
+// 并在分享结果（commit 完成信号）到达时也刷新。
+let recentRefreshTimers = [];
+const scheduleRecentRefresh = () => {
+  if (!canLoadRecentFiles.value) return;
+  loadFiles();
+  recentRefreshTimers.forEach((timer) => clearTimeout(timer));
+  recentRefreshTimers = [800, 2500].map((delay) =>
+    setTimeout(() => {
+      if (canLoadRecentFiles.value) loadFiles();
+    }, delay),
+  );
+};
+
 // 处理上传成功事件
 const handleUploadSuccess = (fileData) => {
-  // 刷新文件列表
-  if (canLoadRecentFiles.value) {
-    loadFiles();
-  }
+  scheduleRecentRefresh();
 
   // Share 上传页的“预签名秒传/去重”：部分文件可能会被标记为 skipUpload=true（对象已存在，跳过 PUT）
   const files = Array.isArray(fileData)
@@ -243,6 +256,8 @@ const handleShareResults = (results = []) => {
     }
   });
   shareResults.value = Array.from(map.values());
+  // 分享结果意味着后端已建档，此时刷新最近上传一定能拿到新记录
+  scheduleRecentRefresh();
 };
 
 const clearShareResults = () => {

@@ -82,6 +82,35 @@ export function useFsService() {
     return collapsed.endsWith("/") ? collapsed : `${collapsed}/`;
   };
 
+
+  // 元数据归一：不同驱动返回的字段名/类型不一致（size 可能是字符串，
+  // 修改时间可能是 modified_at/updatedAt/lastModified/mtime 或秒级时间戳），
+  // 前端统一读 size/modified，缺失时显示为「-」。这里把别名补齐到标准字段，
+  // 接口确实没给的数据（如虚拟挂载根目录）保持为空，不编造。
+  const normalizeItemMeta = (item) => {
+    if (!item || typeof item !== "object") return item;
+    if (typeof item.size !== "number" || !Number.isFinite(item.size)) {
+      const rawSize = item.size ?? item.fileSize ?? item.file_size ?? item.contentLength ?? item.content_length;
+      const parsed = rawSize == null || rawSize === "" ? NaN : Number(rawSize);
+      if (Number.isFinite(parsed) && parsed >= 0) item.size = parsed;
+    }
+    if (!item.modified) {
+      const rawModified =
+        item.modified_at ?? item.updatedAt ?? item.updated_at ?? item.lastModified ?? item.last_modified ?? item.mtime ?? item.modifiedTime;
+      if (typeof rawModified === "number" && rawModified > 0) {
+        // 秒级时间戳转毫秒后输出 ISO，与后端 modified 口径一致
+        item.modified = new Date(rawModified < 1e12 ? rawModified * 1000 : rawModified).toISOString();
+      } else if (typeof rawModified === "string" && rawModified.trim()) {
+        item.modified = rawModified;
+      }
+    }
+    return item;
+  };
+  const normalizeDirectoryData = (data) => {
+    if (data && Array.isArray(data.items)) data.items.forEach(normalizeItemMeta);
+    return data;
+  };
+
   const clearDirectoryListCache = () => {
     directoryListCache.clear();
   };
@@ -154,7 +183,7 @@ export function useFsService() {
         throw new Error(response?.message || "获取目录列表失败");
       }
 
-      const data = /** @type {FsDirectoryResponse} */ (response.data);
+      const data = normalizeDirectoryData(/** @type {FsDirectoryResponse} */ (response.data));
       const etag = typeof data?.dirEtag === "string" && data.dirEtag ? data.dirEtag : null;
       if (etag && data) {
         setDirectoryListCache(cacheKey, { etag, data });
@@ -237,7 +266,7 @@ export function useFsService() {
       if (!response?.success) {
         throw new Error(response?.message || "获取文件信息失败");
       }
-      return /** @type {FsDirectoryItem} */ (response.data);
+      return normalizeItemMeta(/** @type {FsDirectoryItem} */ (response.data));
     } catch (error) {
       // 请求被取消时，静默处理，不抛出错误
       if (error.name === "AbortError") {
@@ -324,7 +353,7 @@ export function useFsService() {
       if (!response?.success) {
         throw new Error(response?.message || "获取目录列表失败");
       }
-      const data = /** @type {FsDirectoryResponse} */ (response.data);
+      const data = normalizeDirectoryData(/** @type {FsDirectoryResponse} */ (response.data));
       const etag = typeof data?.dirEtag === "string" && data.dirEtag ? data.dirEtag : null;
       if (etag && data) {
         setDirectoryListCache(baseKey, { etag, data });

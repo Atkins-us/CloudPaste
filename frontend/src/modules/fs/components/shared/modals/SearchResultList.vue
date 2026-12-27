@@ -64,11 +64,20 @@
             <div class="flex-shrink-0 flex space-x-1">
               <button
                 @click.stop="copyPath(item)"
-                class="p-1.5 rounded-md transition-colors"
-                :class="darkMode ? 'text-gray-400 hover:text-green-400 hover:bg-gray-700' : 'text-gray-500 hover:text-green-600 hover:bg-gray-100'"
-                :title="t('search.results.item.copyPath')"
+                class="p-1.5 rounded-md transition-colors inline-flex items-center gap-1"
+                :class="
+                  copiedPaths[item.s3_key || item.path]
+                    ? 'text-green-500'
+                    : darkMode
+                      ? 'text-gray-400 hover:text-green-400 hover:bg-gray-700'
+                      : 'text-gray-500 hover:text-green-600 hover:bg-gray-100'
+                "
+                :title="copiedPaths[item.s3_key || item.path] ? t('file.linkCopied') : t('search.results.item.copyPath')"
+                :aria-label="t('search.results.item.copyPath')"
               >
-                <IconCopy size="sm" aria-hidden="true" />
+                <IconCheckbox v-if="copiedPaths[item.s3_key || item.path]" size="sm" aria-hidden="true" />
+                <IconCopy v-else size="sm" aria-hidden="true" />
+                <span v-if="copiedPaths[item.s3_key || item.path]" class="text-xs">{{ locale?.startsWith("en") ? "Copied" : "已复制" }}</span>
               </button>
             </div>
           </div>
@@ -140,7 +149,7 @@
 <script setup>
 import { reactive } from "vue";
 import { useI18n } from "vue-i18n";
-import { IconCopy, IconError, IconFolderOpen, IconRefresh, IconSearch } from "@/components/icons";
+import { IconCheckbox, IconCopy, IconError, IconFolderOpen, IconRefresh, IconSearch } from "@/components/icons";
 import LoadingIndicator from "@/components/common/LoadingIndicator.vue";
 import { copyToClipboard } from "@/utils/clipboard";
 import { getFileIcon as getFileIconUtil } from "@/utils/fileTypeIcons.js";
@@ -192,7 +201,7 @@ const props = defineProps({
 const emit = defineEmits(["item-click", "load-more"]);
 
 // 组合式函数
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const log = createLogger("SearchResultList");
 
 // 复制状态管理 - 复用现有文件列表的模式
@@ -247,12 +256,13 @@ const copyPath = async (item) => {
       throw new Error("copy_failed");
     }
 
-    // 设置复制状态
-    copiedPaths[item.s3_key] = true;
+    // 设置复制状态（模板据此显示对勾+「已复制」反馈）
+    const key = item.s3_key || item.path;
+    copiedPaths[key] = true;
 
     // 2秒后重置状态
     setTimeout(() => {
-      copiedPaths[item.s3_key] = false;
+      copiedPaths[key] = false;
     }, 2000);
   } catch (error) {
     log.error("复制路径失败:", error);

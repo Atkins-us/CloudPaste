@@ -384,7 +384,7 @@
               <div
                 class="h-2.5 rounded-full transition-all duration-200 ease-out relative overflow-hidden"
                 :class="[currentStage === 'cancelled' ? 'bg-red-600' : uploadProgress >= 95 ? 'bg-green-600' : 'bg-blue-600']"
-                :style="{ width: `${uploadProgress}%` }"
+                :style="{ width: `${uploadProgress}%`, transition: 'width 0.3s linear' }"
               >
                 <div class="progress-stripes absolute inset-0 w-full h-full" :class="uploadProgress < 100 ? 'animate-progress-stripes' : ''"></div>
               </div>
@@ -788,7 +788,10 @@ const updateSpeedMeter = (loaded) => {
 };
 
 const handleProgress = ({ percent = 0, loaded = 0, total = fileInfo.value?.size || 1, stage }) => {
-  uploadProgress.value = Math.min(100, Math.round(percent));
+  // One decimal + monotonic: integer rounding made the bar sit at 0%
+  // and then jump; never let a later event move it backwards.
+  const next = Math.min(100, Math.round(percent * 10) / 10);
+  uploadProgress.value = Math.max(uploadProgress.value, next);
   if (stage === "downloading") {
     currentStage.value = "downloading";
   } else if (stage === "uploading") {
@@ -830,7 +833,7 @@ const submitUpload = async () => {
     const blob = await api.urlUpload.fetchUrlContent({
       url: urlInput.value,
       onProgress: (progress, loaded, total) => {
-        handleProgress({ percent: progress, loaded, total, stage: "downloading" });
+        handleProgress({ percent: (Math.min(100, progress) / 100) * 49, loaded, total, stage: "downloading" });
       },
       setXhr: (xhr) => {
         activeXhr.value = xhr;
@@ -845,7 +848,7 @@ const submitUpload = async () => {
           payload,
           events: {
             onProgress: ({ percent, bytesUploaded, bytesTotal }) => {
-              const translatedPercent = 50 + Math.round((Math.min(100, percent) / 100) * 49);
+              const translatedPercent = 50 + (Math.min(100, percent) / 100) * 49;
               handleProgress({
                 percent: translatedPercent,
                 loaded: bytesUploaded,
@@ -882,7 +885,7 @@ const submitUpload = async () => {
           payload,
           events: {
             onProgress: ({ percent, bytesUploaded, bytesTotal }) => {
-              const translatedPercent = 50 + Math.round((Math.min(100, percent) / 100) * 49);
+              const translatedPercent = 50 + (Math.min(100, percent) / 100) * 49;
               handleProgress({
                 percent: translatedPercent,
                 loaded: bytesUploaded,

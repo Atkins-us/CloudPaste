@@ -1249,4 +1249,8 @@ onBeforeUnmount(() => {
 @keyframes cp-upload-fade{from{opacity:0}}
 @keyframes cp-upload-rise{from{opacity:0;transform:translateY(28px) scale(.99)}}
 html[data-cp-perf="lite"] .cp-upload-overlay,html[data-cp-perf="lite"] .cp-upload-panel{backdrop-filter:blur(8px) saturate(1.2);-webkit-backdrop-filter:blur(8px) saturate(1.2)}
+
+/* 进度条平滑：XHR progress 事件稀疏时用宽度过渡衔接，避免 0->100 跳变观感 */
+:deep(.uppy-StatusBar-progress),:deep(.uppy-Dashboard-progress){transition:width .35s linear}
+@media(prefers-reduced-motion:reduce){:deep(.uppy-StatusBar-progress),:deep(.uppy-Dashboard-progress){transition:none}}
 </style>

@@ -138,6 +138,17 @@
                 <IconQrCode size="sm" aria-hidden="true" />
               </button>
 
+              <!-- 下载按钮 -->
+              <button
+                @click.stop="downloadFile(file)"
+                class="p-1.5 rounded-md transition-colors"
+                :class="darkMode ? 'hover:bg-gray-700 text-gray-400 hover:text-white' : 'hover:bg-gray-100 text-gray-500 hover:text-gray-700'"
+                :title="t('file.downloadFile')"
+                :aria-label="t('file.downloadFile')"
+              >
+                <IconDownload size="sm" aria-hidden="true" />
+              </button>
+
               <!-- 删除按钮 -->
               <button
                 @click.stop="confirmDelete(file.id)"
@@ -239,6 +250,15 @@
                 {{ t("file.qrCode") }}
               </button>
 
+              <!-- 下载按钮 -->
+              <button
+                @click.stop="downloadFile(file)"
+                class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded transition-colors"
+                :class="darkMode ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800'"
+              >
+                {{ t("file.downloadFile") }}
+              </button>
+
               <!-- 删除按钮 -->
               <button
                 @click.stop="confirmDelete(file.id)"
@@ -295,6 +315,8 @@
           <h3 class="text-lg font-medium" :class="darkMode ? 'text-white' : 'text-gray-900'">{{ t("file.fileQrCode") }}</h3>
           <button
             @click="closeQRCode"
+            :title="t('common.close')"
+            :aria-label="t('common.close')"
             class="p-1 rounded-md transition-colors"
             :class="darkMode ? 'hover:bg-gray-700 text-gray-400 hover:text-white' : 'hover:bg-gray-100 text-gray-500 hover:text-gray-700'"
           >
@@ -359,7 +381,7 @@ const props = defineProps({
 
 const emit = defineEmits(["refresh"]);
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const log = createLogger("UploadFileList");
 const deleteSettingsStore = useDeleteSettingsStore();
 const fileshareService = useFileshareService();
@@ -386,7 +408,7 @@ const formatMimeType = (mimetype, filename) => {
     return mimetype;
   }
   const ext = filename?.split(".").pop()?.toLowerCase();
-  return ext ? `${ext} 文件` : "未知类型";
+  return ext ? `${ext} ${locale.value?.startsWith("en") ? "file" : "文件"}` : t("common.unknown");
 };
 
 // 删除状态
@@ -497,6 +519,44 @@ const openFileUrl = (file) => {
   window.open(fileUrl, "_blank");
 };
 
+// 最近上传列表来自 /api/files（默认不含链接字段），
+// 这里按需拉取 include=links 以获得 downloadUrl，再基于 Link JSON
+// 构造永久下载直链（或本地代理兜底）。复制直链与下载共用。
+const resolvePermanentDownloadUrl = async (file) => {
+  let detail = file;
+  if (!detail.downloadUrl) {
+    if (!file.id) {
+      throw new Error(t("file.cannotGetProxyLink"));
+    }
+    detail = await fileshareService.fetchById(file.id, { includeLinks: true });
+  }
+  const permanentDownloadUrl = fileshareService.getPermanentDownloadUrl(detail);
+  if (!permanentDownloadUrl) {
+    throw new Error(t("file.cannotGetProxyLink"));
+  }
+  return permanentDownloadUrl;
+};
+
+const downloadFile = async (file) => {
+  if (!file || !file.slug) {
+    showMessage("error", t("file.noValidLink"));
+    return;
+  }
+  try {
+    const url = await resolvePermanentDownloadUrl(file);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.filename || "";
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } catch (error) {
+    log.error(t("file.copyPermanentLinkFailed") + ":", error);
+    showMessage("error", `${t("file.copyPermanentLinkFailed")}: ${error.message || t("file.messages.unknownError")}`);
+  }
+};
+
 const copyPermanentLink = async (file) => {
   if (!file || !file.slug) {
     showMessage("error", t("file.noValidLink"));
@@ -504,21 +564,7 @@ const copyPermanentLink = async (file) => {
   }
 
   try {
-    // 最近上传列表来自 /api/files（默认不含链接字段），
-    // 这里按需拉取 include=links 以获得 downloadUrl。
-    let detail = file;
-    if (!detail.downloadUrl) {
-      if (!file.id) {
-        throw new Error(t("file.cannotGetProxyLink"));
-      }
-      detail = await fileshareService.fetchById(file.id, { includeLinks: true });
-    }
-
-    // 基于 Link JSON 的 downloadUrl 获取永久下载直链（或本地代理兜底）
-    const permanentDownloadUrl = fileshareService.getPermanentDownloadUrl(detail);
-    if (!permanentDownloadUrl) {
-      throw new Error(t("file.cannotGetProxyLink"));
-    }
+    const permanentDownloadUrl = await resolvePermanentDownloadUrl(file);
 
     const success = await copyToClipboard(permanentDownloadUrl);
     if (success) {

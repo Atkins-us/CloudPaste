@@ -309,7 +309,7 @@ const playerControls = computed(() => {
     index: 100, // 放在最右侧
     position: "right",
     html: props.isFullscreen ? controlSvgFullscreenExit : controlSvgFullscreen,
-    tooltip: props.isFullscreen ? "Exit Fullscreen" : "Fullscreen",
+    tooltip: props.isFullscreen ? t("mount.filePreview.exitFullscreen") : t("mount.filePreview.fullscreen"),
     click: () => emit("toggle-fullscreen"),
   });
   
@@ -440,6 +440,63 @@ const generateDefaultPoster = (name) => {
   return canvas.toDataURL();
 };
 
+// 首帧封面：用隐藏 <video> seek 到约 1 秒处截一帧作为 poster。
+// 跨域且无 CORS 时 canvas 会被污染、toDataURL 抛错，此时回退占位图；
+// HLS（m3u8）浏览器原生多半放不了，直接跳过。带超时，绝不阻塞播放器初始化太久。
+const captureFirstFramePoster = (url, timeoutMs = 2500) =>
+  new Promise((resolve) => {
+    if (!url || isHLSVideo.value || typeof document === "undefined") {
+      resolve(null);
+      return;
+    }
+    const video = document.createElement("video");
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      try {
+        video.removeAttribute("src");
+        video.load();
+      } catch {}
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.crossOrigin = "anonymous";
+    video.addEventListener("loadedmetadata", () => {
+      const target = Number.isFinite(video.duration) && video.duration > 2 ? 1 : 0.1;
+      try {
+        video.currentTime = target;
+      } catch {
+        clearTimeout(timer);
+        finish(null);
+      }
+    });
+    video.addEventListener("seeked", () => {
+      clearTimeout(timer);
+      try {
+        const width = video.videoWidth;
+        const height = video.videoHeight;
+        if (!width || !height) return finish(null);
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, 640 / width);
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+        finish(canvas.toDataURL("image/jpeg", 0.82));
+      } catch {
+        finish(null);
+      }
+    });
+    video.addEventListener("error", () => {
+      clearTimeout(timer);
+      finish(null);
+    });
+    video.src = url;
+  });
+
 const initializeCurrentVideo = async () => {
   if (!props.file) return;
   isHLSVideo.value = checkIfHLSVideo(props.file);
@@ -459,6 +516,17 @@ const initializeCurrentVideo = async () => {
   if (props.videoUrl) {
     currentVideoData.value = { ...baseData, url: props.videoUrl };
     isPreparingHls.value = false;
+
+    // 异步截首帧替换占位封面（不阻塞播放器挂载）
+    const posterForName = currentVideoData.value.name;
+    captureFirstFramePoster(props.videoUrl).then((poster) => {
+      if (!poster || currentVideoData.value?.name !== posterForName) return;
+      currentVideoData.value = { ...currentVideoData.value, poster };
+      try {
+        const player = videoPlayerRef.value?.getInstance?.();
+        if (player) player.poster = poster;
+      } catch {}
+    });
     
     // 加载字幕
     const currentName = props.file.name;

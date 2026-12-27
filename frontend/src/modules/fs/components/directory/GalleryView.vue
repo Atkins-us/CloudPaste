@@ -74,6 +74,8 @@
             <!-- 视图设置按钮 -->
             <button
               @click="toggleViewSettings"
+              :title="t('gallery.settings')"
+              :aria-label="t('gallery.settings')"
               class="flex items-center gap-1 px-3 py-1.5 text-sm rounded-md transition-colors"
               :class="darkMode ? 'hover:bg-gray-700 text-gray-300' : 'hover:bg-gray-100 text-gray-700'"
             >
@@ -320,12 +322,31 @@
           {{ t("gallery.noImagesDescription") }}
         </p>
 
-        <!-- 统计信息 -->
+        <!-- 统计信息：按全部条目计数（含视频等非图片文件），
+             避免只有视频的文件夹被误报为「空文件夹」 -->
         <div class="text-xs" :class="darkMode ? 'text-gray-500' : 'text-gray-400'">
-          <span v-if="allFolders.length > 0">{{ allFolders.length }} {{ t("gallery.foldersCount") }}</span>
-          <span v-if="allFolders.length > 0 && allOtherFiles.length > 0"> • </span>
-          <span v-if="allOtherFiles.length > 0">{{ allOtherFiles.length }} {{ t("gallery.otherFilesCount") }}</span>
-          <span v-if="allFolders.length === 0 && allOtherFiles.length === 0">{{ t("gallery.emptyFolder") }}</span>
+          <span v-if="emptyStateFolders.length > 0">{{ emptyStateFolders.length }} {{ t("gallery.foldersCount") }}</span>
+          <span v-if="emptyStateFolders.length > 0 && emptyStateOtherFiles.length > 0"> • </span>
+          <span v-if="emptyStateOtherFiles.length > 0">{{ emptyStateOtherFiles.length }} {{ t("gallery.otherFilesCount") }}</span>
+          <span v-if="emptyStateFolders.length === 0 && emptyStateOtherFiles.length === 0">{{ t("gallery.emptyFolder") }}</span>
+        </div>
+
+        <!-- 无图片时仍可进入子文件夹 / 打开其他文件 -->
+        <div v-if="emptyStateItems.length" class="mt-5 flex flex-wrap justify-center gap-2">
+          <button
+            v-for="item in emptyStateItems.slice(0, 20)"
+            :key="item.path"
+            type="button"
+            class="px-3 py-1.5 text-xs rounded-full border transition-colors max-w-full truncate"
+            :class="darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : 'border-gray-300 text-gray-700 hover:bg-gray-100'"
+            :title="item.name"
+            @click="emit('item-click', item)"
+          >
+            {{ item.name }}
+          </button>
+          <span v-if="emptyStateItems.length > 20" class="px-2 py-1.5 text-xs" :class="darkMode ? 'text-gray-500' : 'text-gray-400'">
+            +{{ emptyStateItems.length - 20 }}
+          </span>
         </div>
       </div>
     </div>
@@ -494,6 +515,11 @@ const contextMenu = useContextMenu({
   onToggleCheckboxes: handleToggleCheckboxes,
   t,
 });
+
+// 空状态计数（不依赖 useGalleryView 的分组口径，其 otherFiles 排除了视频）
+const emptyStateFolders = computed(() => props.items.filter((item) => item?.isDirectory));
+const emptyStateOtherFiles = computed(() => props.items.filter((item) => !item?.isDirectory));
+const emptyStateItems = computed(() => [...emptyStateFolders.value, ...emptyStateOtherFiles.value]);
 
 // 内容摘要 - 只显示图片统计
 const getContentSummary = () => {

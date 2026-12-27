@@ -25,7 +25,8 @@ const props = defineProps({
 
 
 const { isDarkMode: darkMode } = useThemeMode();
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const bi = (zh, en) => (locale.value?.startsWith("en") ? en : zh);
 const log = createLogger("DashboardView");
 const { getCacheStats, getVersionInfo, clearCache } = useAdminSystemService();
 const { getDashboardStats, getStorageUsageReport, refreshStorageUsageSnapshots } = useDashboardService();
@@ -1119,6 +1120,17 @@ useEventListener(window, "languageChanged", handleLanguageChange);
             </div>
           </div>
 
+          <!-- 口径说明：来源标签后的数字是「按该来源统计用量的存储配置数」，
+               与索引管理页的挂载总数/健康度不是同一口径，避免对账误解 -->
+          <p class="mt-2 text-xs leading-relaxed" :class="darkMode ? 'text-gray-500' : 'text-gray-400'">
+            {{
+              bi(
+                "口径说明：上方来源标签（如「文件索引」）后的数字，是按该来源统计用量的存储配置个数；索引管理页的健康度按挂载点计算（就绪挂载/总挂载），待处理为各挂载脏变更条数之和，两处数字不可直接对账。",
+                "Note: the number after each source tag (e.g. File Index) counts storage configs whose usage is measured from that source. Index health is per mount (ready mounts / total mounts) and pending is the sum of dirty changes, so the two pages are not directly comparable.",
+              )
+            }}
+          </p>
+
           <!-- 最新快照时间 -->
           <div v-if="aggregateStorageStats.latestSnapshotAt" class="mt-2 text-xs" :class="darkMode ? 'text-gray-500' : 'text-gray-400'">
             {{ t("admin.dashboard.latestSnapshot") }}: {{ formatSnapshotTime(aggregateStorageStats.latestSnapshotAt) }}
@@ -1212,7 +1224,13 @@ useEventListener(window, "languageChanged", handleLanguageChange);
               <IconRefresh v-else class="h-4 w-4 animate-spin" />
             </button>
             <!-- 展开/收起按钮 -->
-            <button @click.stop="isCacheExpanded = !isCacheExpanded" class="p-1">
+            <button
+              @click.stop="isCacheExpanded = !isCacheExpanded"
+              class="p-1"
+              :title="isCacheExpanded ? bi('收起', 'Collapse') : bi('展开', 'Expand')"
+              :aria-label="isCacheExpanded ? bi('收起', 'Collapse') : bi('展开', 'Expand')"
+              :aria-expanded="isCacheExpanded"
+            >
               <IconChevronDown
                 class="w-5 h-5 transition-transform duration-200"
                 :class="[isCacheExpanded ? 'rotate-180' : '', darkMode ? 'text-gray-400' : 'text-gray-500']"

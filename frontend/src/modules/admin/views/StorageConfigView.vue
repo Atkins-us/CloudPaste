@@ -15,7 +15,8 @@ import { IconArchive, IconCheck, IconCheckCircle, IconChevronRight, IconClose, I
 const { isDarkMode: darkMode } = useThemeMode();
 
 // 国际化
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const bi = (zh, en) => (locale.value?.startsWith("en") ? en : zh);
 
 // 确认对话框
 const { dialogState, confirm, handleConfirm, handleCancel } = useConfirmDialog();
@@ -139,6 +140,9 @@ const storageTypeOptions = computed(() =>
 );
 
 const hasAnyConfig = computed(() => storageConfigs.value.length > 0);
+const currentDefaultConfig = computed(
+  () => storageConfigs.value.find((config) => config.is_default) || null,
+);
 const hasFilteredResult = computed(() => filteredConfigs.value.length > 0);
 
 /**
@@ -289,7 +293,7 @@ onMounted(async () => {
             <div class="mt-1">{{ error }}</div>
           </div>
         </div>
-        <button @click="error = ''" class="text-red-400 hover:text-red-500" :class="darkMode ? 'hover:text-red-300' : 'hover:text-red-600'">
+        <button @click="error = ''" :title="t('common.close')" :aria-label="t('common.close')" class="text-red-400 hover:text-red-500" :class="darkMode ? 'hover:text-red-300' : 'hover:text-red-600'">
           <IconClose class="h-5 w-5" />
         </button>
       </div>
@@ -304,6 +308,13 @@ onMounted(async () => {
 
       <!-- 存储配置列表 -->
       <template v-else-if="hasAnyConfig">
+        <p class="mb-3 text-sm" :class="darkMode ? 'text-gray-400' : 'text-gray-500'" role="status">
+          {{
+            currentDefaultConfig
+              ? bi(`当前默认存储：${currentDefaultConfig.name}`, `Current default storage: ${currentDefaultConfig.name}`)
+              : bi("尚未设置默认存储，请在下方卡片中选择一个设为默认。", "No default storage set yet. Pick one below to set as default.")
+          }}
+        </p>
         <!-- 有筛选结果时显示配置列表 -->
         <div v-if="hasFilteredResult" class="bg-white dark:bg-gray-800 shadow-md rounded-lg p-0 sm:p-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-3 sm:gap-4">
@@ -330,16 +341,16 @@ onMounted(async () => {
                     class="text-xs px-1.5 sm:px-2 py-0.5 rounded-full font-medium flex-shrink-0"
                     :class="darkMode ? 'bg-primary-600 text-white' : 'bg-primary-500 text-white'"
                   >
-                    默认
+                    {{ bi("默认", "Default") }}
                   </span>
                   <span
                     v-if="config.url_proxy"
                     class="text-xs px-1.5 sm:px-2 py-0.5 rounded-full font-medium flex items-center gap-0.5 sm:gap-1 flex-shrink-0"
                     :class="darkMode ? 'bg-blue-600/20 text-blue-300 border border-blue-500/30' : 'bg-blue-100 text-blue-700 border border-blue-200'"
-                    :title="`代理URL: ${config.url_proxy}`"
+                    :title="`${bi('代理 URL', 'Proxy URL')}: ${config.url_proxy}`"
                   >
                     <IconLink class="h-3 w-3" />
-                    <span class="hidden sm:inline">代理</span>
+                    <span class="hidden sm:inline">{{ bi("代理", "Proxy") }}</span>
                   </span>
                 </div>
                 <div class="flex items-center gap-1 sm:gap-2 flex-wrap flex-shrink-0">
@@ -491,7 +502,7 @@ onMounted(async () => {
                   >
                     <IconRefresh v-if="isConfigSettingDefault(config.id)" class="animate-spin h-4 w-4 mr-1.5" />
                     <IconCheck v-else class="h-4 w-4 mr-1.5" />
-                    {{ isConfigSettingDefault(config.id) ? '设置中...' : '设为默认' }}
+                    {{ isConfigSettingDefault(config.id) ? bi('设置中...', 'Setting...') : bi('设为默认', 'Set as default') }}
                   </button>
 
                   <button
@@ -598,7 +609,7 @@ onMounted(async () => {
         <!-- 头部 -->
         <div class="px-4 py-3 border-b flex justify-between items-center" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
           <h3 class="text-base sm:text-lg font-medium" :class="darkMode ? 'text-white' : 'text-gray-900'">存储连接测试结果</h3>
-          <button @click="showTestDetails = false" class="text-gray-400 hover:text-gray-500">
+          <button @click="showTestDetails = false" :title="t('common.close')" :aria-label="t('common.close')" class="text-gray-400 hover:text-gray-500">
             <IconClose class="h-5 w-5" />
           </button>
         </div>

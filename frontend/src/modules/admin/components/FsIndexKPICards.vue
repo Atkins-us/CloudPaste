@@ -33,6 +33,14 @@
           :style="{ width: `${healthPercentage}%` }"
         ></div>
       </div>
+      <div class="text-xs mt-1" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
+        {{
+          bi(
+            `就绪挂载 ${readyMountCount} / 总挂载 ${totalMountCount}（按挂载点计，与仪表盘按存储配置计的来源分布口径不同）`,
+            `${readyMountCount} of ${totalMountCount} mounts ready (per mount; differs from the dashboard source counts, which are per storage config)`,
+          )
+        }}
+      </div>
     </div>
 
     <!-- 运行中任务 -->
@@ -97,6 +105,7 @@
       </div>
       <div class="text-xs mt-1" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
         {{ t("admin.fsIndex.kpi.changes") }}
+        <span>{{ bi("（各挂载脏变更条数之和）", "(sum of dirty changes across mounts)") }}</span>
       </div>
     </div>
 
@@ -148,7 +157,8 @@ import {
 } from "@/components/icons";
 import { formatTimestamp } from "@/api/services/fsIndexService";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const bi = (zh, en) => (locale.value?.startsWith("en") ? en : zh);
 const { isDarkMode: darkMode } = useThemeMode();
 
 const props = defineProps({
@@ -161,6 +171,11 @@ const props = defineProps({
     default: false,
   },
 });
+
+const totalMountCount = computed(() => props.indexStatus?.items?.length || 0);
+const readyMountCount = computed(
+  () => props.indexStatus?.items?.filter((item) => item.status === "ready").length || 0,
+);
 
 // 计算健康度百分比
 const healthPercentage = computed(() => {

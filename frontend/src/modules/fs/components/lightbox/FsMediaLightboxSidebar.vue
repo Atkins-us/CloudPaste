@@ -1,14 +1,14 @@
 <template>
   <div class="p-lightbox__sidebar is-dark">
     <div class="p-sidebar__toolbar">
-      <button class="p-sidebar__close" type="button" aria-label="关闭侧栏" @click="$emit('close')">
+      <button class="p-sidebar__close" type="button" :aria-label="bi('关闭侧栏', 'Close sidebar')" @click="$emit('close')">
         <IconMdiChevronLeft size="sm" class="p-sidebar__close-icon" aria-hidden="true" />
       </button>
-      <div class="p-sidebar__title">信息</div>
+      <div class="p-sidebar__title">{{ bi("信息", "Info") }}</div>
     </div>
 
     <div class="p-sidebar__content">
-      <div v-if="!item" class="p-sidebar__empty">未选择文件</div>
+      <div v-if="!item" class="p-sidebar__empty">{{ bi("未选择文件", "No file selected") }}</div>
 
       <template v-else>
         <div class="metadata__list">
@@ -22,43 +22,43 @@
           <div class="metadata__row">
             <IconMdiClockOutline size="sm" class="metadata__row-icon" aria-hidden="true" />
             <div class="metadata__row-body">
-              <div class="meta-value" title="修改时间">{{ formattedModified }}</div>
+              <div class="meta-value" :title="bi('修改时间', 'Modified')">{{ formattedModified }}</div>
             </div>
           </div>
 
           <div class="metadata__row">
             <IconMdiFileOutline size="sm" class="metadata__row-icon" aria-hidden="true" />
             <div class="metadata__row-body">
-              <div class="meta-value" title="类型">{{ formattedType }}</div>
+              <div class="meta-value" :title="bi('类型', 'Type')">{{ formattedType }}</div>
             </div>
           </div>
 
           <div class="metadata__row">
             <IconMdiDatabaseOutline size="sm" class="metadata__row-icon" aria-hidden="true" />
             <div class="metadata__row-body">
-              <div class="meta-value" title="大小">{{ formattedSize }}</div>
+              <div class="meta-value" :title="bi('大小', 'Size')">{{ formattedSize }}</div>
             </div>
           </div>
 
           <div class="metadata__row">
             <IconMdiAspectRatio size="sm" class="metadata__row-icon" aria-hidden="true" />
             <div class="metadata__row-body">
-              <div class="meta-value" title="尺寸">{{ formattedDimensions }}</div>
+              <div class="meta-value" :title="bi('尺寸', 'Dimensions')">{{ formattedDimensions }}</div>
             </div>
           </div>
 
-          <div v-if="isLivePhoto" class="p-sidebar__hint">Live Photo：包含视频片段</div>
+          <div v-if="isLivePhoto" class="p-sidebar__hint">{{ bi("Live Photo：包含视频片段", "Live Photo: includes a video clip") }}</div>
 
           <template v-if="showExifSection">
             <div class="metadata__divider" />
 
             <div class="metadata__section-title">EXIF</div>
 
-            <div v-if="exifLoading" class="p-sidebar__hint">正在解析 EXIF…</div>
-            <div v-else-if="exifError" class="p-sidebar__hint">EXIF 解析失败</div>
-            <div v-else-if="exifRows.length === 0 && exifTagCount === 0" class="p-sidebar__hint">无可用 EXIF</div>
+            <div v-if="exifLoading" class="p-sidebar__hint">{{ bi("正在解析 EXIF…", "Parsing EXIF…") }}</div>
+            <div v-else-if="exifError" class="p-sidebar__hint">{{ bi("EXIF 解析失败", "Failed to parse EXIF") }}</div>
+            <div v-else-if="exifRows.length === 0 && exifTagCount === 0" class="p-sidebar__hint">{{ bi("无可用 EXIF", "No EXIF available") }}</div>
             <div v-else-if="exifRows.length === 0 && exifTagCount > 0" class="p-sidebar__hint">
-              已解析到 {{ exifTagCount }} 个元数据标签，但未匹配到当前展示字段
+              {{ bi(`已解析到 ${exifTagCount} 个元数据标签，但未匹配到当前展示字段`, `Parsed ${exifTagCount} metadata tags, none match the displayed fields`) }}
             </div>
 
             <div v-else>
@@ -90,22 +90,22 @@
                 @error="handleMapError"
               />
               <div class="metadata__map-actions">
-                <a :href="googleMapsUrl" target="_blank" rel="noopener noreferrer" class="metadata__map-link" title="在 Google Maps 中打开">
+                <a :href="googleMapsUrl" target="_blank" rel="noopener noreferrer" class="metadata__map-link" :title="bi('在 Google Maps 中打开', 'Open in Google Maps')">
                   <IconMdiGoogleMaps size="sm" class="metadata__map-link-icon" aria-hidden="true" />
                 </a>
-                <a :href="amapUrl" target="_blank" rel="noopener noreferrer" class="metadata__map-link" title="在高德地图中打开">
+                <a :href="amapUrl" target="_blank" rel="noopener noreferrer" class="metadata__map-link" :title="bi('在高德地图中打开', 'Open in Amap')">
                   <IconMdiMapMarker size="sm" class="metadata__map-link-icon" aria-hidden="true" />
                 </a>
               </div>
             </div>
             <!-- 地图加载失败时的兜底 -->
             <div v-else-if="gpsCoords && mapLoadError" class="metadata__map-fallback">
-              <div class="metadata__map-fallback-text">地图加载失败</div>
+              <div class="metadata__map-fallback-text">{{ bi("地图加载失败", "Failed to load map") }}</div>
               <div class="metadata__map-actions">
-                <a :href="googleMapsUrl" target="_blank" rel="noopener noreferrer" class="metadata__map-link" title="在 Google Maps 中打开">
+                <a :href="googleMapsUrl" target="_blank" rel="noopener noreferrer" class="metadata__map-link" :title="bi('在 Google Maps 中打开', 'Open in Google Maps')">
                   <IconMdiGoogleMaps size="sm" class="metadata__map-link-icon" aria-hidden="true" />
                 </a>
-                <a :href="amapUrl" target="_blank" rel="noopener noreferrer" class="metadata__map-link" title="在高德地图中打开">
+                <a :href="amapUrl" target="_blank" rel="noopener noreferrer" class="metadata__map-link" :title="bi('在高德地图中打开', 'Open in Amap')">
                   <IconMdiMapMarker size="sm" class="metadata__map-link-icon" aria-hidden="true" />
                 </a>
               </div>
@@ -119,6 +119,10 @@
 
 <script setup>
 import { computed, ref, watch, onBeforeUnmount } from "vue";
+import { useI18n } from "vue-i18n";
+
+const { locale } = useI18n();
+const bi = (zh, en) => (locale.value?.startsWith("en") ? en : zh);
 import { formatFileSize } from "@/utils/fileUtils";
 import { formatDateTime } from "@/utils/timeUtils";
 import { buildExifRows, isImageLikeForExif, loadExifTagsFromArrayBufferAsync, resolveGpsCoordinates } from "@/utils/exifReaderUtils";
@@ -155,7 +159,7 @@ const props = defineProps({
 defineEmits(["close"]);
 
 const displayName = computed(() => {
-  return props.item?.name || props.item?.path || "未命名";
+  return props.item?.name || props.item?.path || bi("未命名", "Untitled");
 });
 
 const formattedSize = computed(() => {
@@ -165,7 +169,7 @@ const formattedSize = computed(() => {
 
 const formattedModified = computed(() => {
   const ts = props.item?.modified || props.item?.updatedAt || props.item?.updated_at || "";
-  if (!ts) return "未知";
+  if (!ts) return bi("未知", "Unknown");
   return formatDateTime(ts);
 });
 
@@ -182,7 +186,7 @@ const dimensions = computed(() => {
 
 const formattedDimensions = computed(() => {
   const d = dimensions.value;
-  if (!d) return "未知";
+  if (!d) return bi("未知", "Unknown");
   return `${d.w} × ${d.h}`;
 });
 

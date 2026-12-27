@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import VditorUnified from "@/components/common/VditorUnified.vue";
 import ConfirmDialog from "@/components/common/dialogs/ConfirmDialog.vue";
@@ -10,7 +10,8 @@ import { useConfirmDialog } from "@/composables/core/useConfirmDialog.js";
 import { IconHome, IconMegaphone, IconAdjustments, IconRefresh, IconGallery } from "@/components/icons";
 import { createLogger } from "@/utils/logger.js";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const bi = (zh, en) => (locale.value?.startsWith("en") ? en : zh);
 const log = createLogger("SiteSettingsView");
 const { getSiteSettings, updateSiteSettings } = useAdminSystemService();
 const { isDarkMode: darkMode } = useThemeMode();
@@ -165,6 +166,23 @@ const updateSiteConfigStore = async () => {
   }
 };
 
+// 实时预览：导航项随功能开关即时变化
+const previewNavItems = computed(() => [
+  { key: "home", label: bi("文本编辑", "Editor"), enabled: siteSettings.value.site_home_editor_enabled },
+  { key: "upload", label: bi("文件上传", "Upload"), enabled: siteSettings.value.site_upload_page_enabled },
+  { key: "mount", label: bi("挂载浏览", "Mounts"), enabled: siteSettings.value.site_mount_explorer_enabled },
+]);
+// 页脚为 Markdown，预览仅展示去标记后的纯文本（不执行 HTML，避免注入）
+const previewFooterText = computed(() => {
+  const raw = String(siteSettings.value.site_footer_markdown || "").trim();
+  if (!raw) return bi("（页脚为空）", "(empty footer)");
+  return raw
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`#>]/g, "")
+    .trim();
+});
+
 // 重置设置
 const resetSettings = async () => {
   const confirmed = await confirm({
@@ -224,6 +242,86 @@ const handleClearAnnouncementContent = () => {
 
     <!-- 设置内容 - 垂直布局 -->
     <div v-else class="space-y-6 w-full max-w-5xl">
+
+      <!-- ==================== 实时预览 ==================== -->
+      <section
+        class="rounded-xl border transition-colors overflow-hidden"
+        :class="darkMode ? 'bg-gray-800/50 border-gray-700' : 'bg-white border-gray-200'"
+        :aria-label="bi('实时预览', 'Live preview')"
+      >
+        <div class="px-5 py-3 border-b flex items-center justify-between" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
+          <h2 class="text-base font-semibold" :class="darkMode ? 'text-white' : 'text-gray-900'">
+            {{ bi("实时预览", "Live preview") }}
+          </h2>
+          <span class="text-xs" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
+            {{ bi("随输入即时更新，保存后生效", "Updates as you type; applies after saving") }}
+          </span>
+        </div>
+        <!-- 浏览器标签栏模拟 -->
+        <div class="px-4 pt-3">
+          <div
+            class="inline-flex items-center gap-2 max-w-full px-3 py-1.5 rounded-t-lg text-xs border border-b-0"
+            :class="darkMode ? 'bg-gray-700 border-gray-600 text-gray-200' : 'bg-gray-100 border-gray-200 text-gray-700'"
+          >
+            <img
+              v-if="siteSettings.site_favicon_url"
+              :src="siteSettings.site_favicon_url"
+              alt=""
+              class="w-4 h-4 object-contain flex-shrink-0"
+              @error="$event.target.style.display = 'none'"
+            />
+            <IconGallery v-else size="sm" class="flex-shrink-0" />
+            <span class="truncate">{{ siteSettings.site_title || "CloudPaste" }}</span>
+          </div>
+        </div>
+        <!-- 站点头部模拟 -->
+        <div class="mx-4 mb-4 rounded-b-xl rounded-tr-xl border overflow-hidden" :class="darkMode ? 'border-gray-600' : 'border-gray-200'">
+          <div
+            v-if="siteSettings.site_announcement_enabled && siteSettings.site_announcement_content"
+            class="px-4 py-2 text-xs text-center"
+            :class="darkMode ? 'bg-amber-500/20 text-amber-200' : 'bg-amber-50 text-amber-800'"
+          >
+            {{ siteSettings.site_announcement_content }}
+          </div>
+          <div class="px-4 py-3 flex items-center gap-3 flex-wrap" :class="darkMode ? 'bg-gray-900/60' : 'bg-white'">
+            <img
+              v-if="siteSettings.site_favicon_url"
+              :src="siteSettings.site_favicon_url"
+              alt=""
+              class="w-7 h-7 object-contain"
+              @error="$event.target.style.display = 'none'"
+            />
+            <span class="text-lg font-bold" :class="darkMode ? 'text-white' : 'text-gray-900'">
+              {{ siteSettings.site_title || "CloudPaste" }}
+            </span>
+            <nav class="flex items-center gap-2 ml-auto text-xs">
+              <span
+                v-for="item in previewNavItems"
+                :key="item.key"
+                class="px-2.5 py-1 rounded-full"
+                :class="
+                  item.enabled
+                    ? darkMode
+                      ? 'bg-primary-600 text-white'
+                      : 'bg-primary-500 text-white'
+                    : darkMode
+                      ? 'bg-gray-700 text-gray-500 line-through'
+                      : 'bg-gray-100 text-gray-400 line-through'
+                "
+                :title="item.enabled ? '' : bi('已关闭，访客不可见', 'Disabled, hidden from visitors')"
+              >
+                {{ item.label }}
+              </span>
+            </nav>
+          </div>
+          <div
+            class="px-4 py-2.5 text-xs text-center border-t"
+            :class="darkMode ? 'border-gray-700 text-gray-400 bg-gray-900/40' : 'border-gray-100 text-gray-500 bg-gray-50'"
+          >
+            {{ previewFooterText }}
+          </div>
+        </div>
+      </section>
 
       <!-- ==================== 卡片1：基础站点信息 ==================== -->
       <section
@@ -286,7 +384,7 @@ const handleClearAnnouncementContent = () => {
                 <img
                   v-if="siteSettings.site_favicon_url"
                   :src="siteSettings.site_favicon_url"
-                  alt="站点图标预览"
+                  :alt="bi('站点图标预览', 'Site icon preview')"
                   class="w-6 h-6 object-contain"
                   @error="$event.target.style.display = 'none'"
                 />

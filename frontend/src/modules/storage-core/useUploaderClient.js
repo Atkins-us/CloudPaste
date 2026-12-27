@@ -16,9 +16,16 @@ const generateUploadId = () => {
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 
 function normalizeProgress(file, progress = {}) {
-  const bytesUploaded = progress.bytesUploaded ?? 0;
   const bytesTotal = progress.bytesTotal ?? file?.size ?? file?.data?.size ?? 0;
-  const percent = bytesTotal > 0 ? clamp(Math.round((bytesUploaded / bytesTotal) * 100)) : 0;
+  const rawUploaded = progress.bytesUploaded ?? 0;
+  // Clamp into [0, total]: some plugins report form-data overhead bytes,
+  // which previously pushed percent past 100 / made the bar jump at the end.
+  const bytesUploaded =
+    bytesTotal > 0 ? Math.max(0, Math.min(rawUploaded, bytesTotal)) : Math.max(0, rawUploaded);
+  // One decimal instead of integer rounding: with integer percent a fast
+  // upload visibly sat at 0% and then jumped straight to 100%.
+  const percent =
+    bytesTotal > 0 ? clamp(Math.round((bytesUploaded / bytesTotal) * 1000) / 10) : 0;
   return { file, fileId: file?.id, bytesUploaded, bytesTotal, percent };
 }
 
@@ -32,7 +39,25 @@ function attachLifecycle(uppy, callbacks = {}) {
     handlers.push(["file-added", handler]);
   }
   if (callbacks.onProgress) {
-    const handler = (file, progress) => callbacks.onProgress?.(normalizeProgress(file, progress));
+    // Monotonic guard per file: part retries / resumed parts can report a
+    // smaller byte count than an earlier event, which made the bar jump
+    // backwards. Never report less than the max already seen for that file.
+    const maxBytesByFile = new Map();
+    const handler = (file, progress) => {
+      const normalized = normalizeProgress(file, progress);
+      const key = normalized.fileId || file?.name || "";
+      const prevMax = maxBytesByFile.get(key) || 0;
+      if (normalized.bytesUploaded < prevMax) {
+        normalized.bytesUploaded = prevMax;
+        normalized.percent =
+          normalized.bytesTotal > 0
+            ? clamp(Math.round((prevMax / normalized.bytesTotal) * 1000) / 10)
+            : normalized.percent;
+      } else {
+        maxBytesByFile.set(key, normalized.bytesUploaded);
+      }
+      callbacks.onProgress?.(normalized);
+    };
     uppy.on("upload-progress", handler);
     handlers.push(["upload-progress", handler]);
   }

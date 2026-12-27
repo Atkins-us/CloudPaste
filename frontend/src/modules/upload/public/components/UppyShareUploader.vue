@@ -973,4 +973,8 @@ onBeforeUnmount(() => {
 :deep(.uppy-StatusBar){border-radius:0 0 var(--cp-radius-xl) var(--cp-radius-xl);background:var(--cp-glass)}
 :deep(.uppy-c-btn-primary){background:var(--cp-brand-grad);border-radius:var(--cp-radius-sm);transition:filter var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease)}
 :deep(.uppy-c-btn-primary:hover){filter:brightness(1.06)}
+
+/* 进度条平滑：XHR progress 事件稀疏时用宽度过渡衔接，避免 0->100 跳变观感 */
+:deep(.uppy-StatusBar-progress),:deep(.uppy-Dashboard-progress){transition:width .35s linear}
+@media(prefers-reduced-motion:reduce){:deep(.uppy-StatusBar-progress),:deep(.uppy-Dashboard-progress){transition:none}}
 </style>

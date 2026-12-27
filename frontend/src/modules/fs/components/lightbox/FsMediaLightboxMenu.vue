@@ -1,11 +1,11 @@
 <template>
   <div v-if="open" class="fs-media-lightbox-menu p-lightbox-menu" :class="darkMode ? 'is-dark' : 'is-light'" :style="menuStyle">
-    <div class="action-menu action-menu--lightbox" role="menu" aria-label="更多操作">
+    <div class="action-menu action-menu--lightbox" role="menu" :aria-label="t('mount.fileItem.moreActions', bi('更多操作', 'More actions'))">
       <button class="action-menu__item action-download" type="button" role="menuitem" @click="$emit('download')">
         <span class="action-menu__icon" aria-hidden="true">
           <IconDownload size="md" />
         </span>
-        <span class="action-menu__text">下载</span>
+        <span class="action-menu__text">{{ t("mount.fileItem.download") }}</span>
         <span class="action-menu__shortcut">Ctrl-D</span>
       </button>
 
@@ -13,7 +13,7 @@
         <span class="action-menu__icon" aria-hidden="true">
           <IconLink size="md" />
         </span>
-        <span class="action-menu__text">获取链接</span>
+        <span class="action-menu__text">{{ t("mount.fileItem.getLink") }}</span>
         <span class="action-menu__shortcut">Ctrl-L</span>
       </button>
 
@@ -23,7 +23,7 @@
         <span class="action-menu__icon" aria-hidden="true">
           <IconClose size="md" />
         </span>
-        <span class="action-menu__text">关闭</span>
+        <span class="action-menu__text">{{ t("common.close") }}</span>
         <span class="action-menu__shortcut">Esc</span>
       </button>
     </div>
@@ -34,6 +34,10 @@
 import { computed, ref, watch } from "vue";
 import { useEventListener, useWindowSize } from "@vueuse/core";
 import { IconClose, IconDownload, IconLink } from "@/components/icons";
+import { useI18n } from "vue-i18n";
+
+const { t, locale } = useI18n();
+const bi = (zh, en) => (locale.value?.startsWith("en") ? en : zh);
 
 const props = defineProps({
   open: { type: Boolean, default: false },

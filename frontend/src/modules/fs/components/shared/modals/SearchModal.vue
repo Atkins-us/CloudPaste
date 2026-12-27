@@ -45,6 +45,7 @@
                   : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500 focus:bg-gray-50'
               "
               :disabled="isSearching"
+              :aria-describedby="showTooShortHint ? 'search-too-short-hint' : undefined"
             />
 
             <!-- 清除按钮 -->
@@ -63,6 +64,8 @@
             <button
               @click="handleSearchClick"
               :disabled="!canSearch"
+              :title="showTooShortHint ? t('search.errors.queryTooShort') : t('search.title')"
+              :aria-label="t('search.title')"
               class="w-full h-10 px-2 sm:px-3 rounded-md border transition-all duration-200 flex items-center justify-center shadow-sm hover:shadow-md transform hover:scale-105"
               :class="[
                 canSearch
@@ -79,6 +82,17 @@
             </button>
           </div>
         </div>
+
+        <!-- 关键词太短提示：此前按钮直接禁用且无任何说明 -->
+        <p
+          v-if="showTooShortHint"
+          id="search-too-short-hint"
+          class="mt-2 text-xs"
+          :class="darkMode ? 'text-amber-300' : 'text-amber-600'"
+          role="status"
+        >
+          {{ t("search.errors.queryTooShort") }}
+        </p>
 
         <!-- 搜索历史 -->
         <div v-if="searchHistory.length > 0 && !searchQuery && !hasSearchResults" class="mt-3">
@@ -216,16 +230,23 @@ const modalHeight = computed(() => {
   return "h-auto max-h-[60vh]";
 });
 
+// 与 useFileSearch 的 canSearch 口径一致：至少 3 个字符
+const MIN_SEARCH_LENGTH = 3;
+const showTooShortHint = computed(() => {
+  const len = searchQuery.value.trim().length;
+  return len > 0 && len < MIN_SEARCH_LENGTH;
+});
+
 // 处理回车搜索
 const handleEnterSearch = async () => {
-  if (searchQuery.value.trim().length >= 2) {
+  if (searchQuery.value.trim().length >= MIN_SEARCH_LENGTH) {
     await performSearch();
   }
 };
 
 // 处理搜索按钮点击
 const handleSearchClick = async () => {
-  if (searchQuery.value.trim().length >= 2) {
+  if (searchQuery.value.trim().length >= MIN_SEARCH_LENGTH) {
     await performSearch();
   }
 };

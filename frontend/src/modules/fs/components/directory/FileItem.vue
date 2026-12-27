@@ -4,7 +4,7 @@
     :class="[
       isSelected ? 'file-item--selected' : '',
       isContextHighlight && !isSelected ? 'file-item--context-highlight' : '',
-      isEntering && animationsEnabled ? 'file-item--entering' : '',
+      isEntering && animationsEnabled && index < 24 ? 'file-item--entering' : '',
       darkMode ? 'file-item--dark' : 'file-item--light'
     ]"
     :style="{ '--enter-delay': `${enterDelay}ms` }"
@@ -53,7 +53,7 @@
       </div>
       <!-- 移动端文件大小显示 -->
       <div class="file-item__size-mobile" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
-        <span v-if="item.isDirectory && item.isVirtual">-</span>
+        <span v-if="item.isDirectory && (item.isVirtual || item.isMount)">{{ item.storageType || "" }}</span>
         <span v-else :title="sizeTitle">
           {{ formatSize(item.size) }}
           <span v-if="sizeMarker" class="file-item__meta-marker">{{ sizeMarker }}</span>
@@ -63,7 +63,7 @@
 
     <!-- 文件大小（桌面端） -->
     <div class="file-item__size" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
-      <span v-if="item.isDirectory && item.isVirtual">-</span>
+      <span v-if="item.isDirectory && (item.isVirtual || item.isMount)">{{ item.storageType || "" }}</span>
       <span v-else :title="sizeTitle">
         {{ formatSize(item.size) }}
         <span v-if="sizeMarker" class="file-item__meta-marker">{{ sizeMarker }}</span>
@@ -72,7 +72,7 @@
 
     <!-- 修改时间（桌面端） -->
     <div class="file-item__time" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
-      <span v-if="item.isDirectory && item.isVirtual">-</span>
+      <span v-if="item.isDirectory && (item.isVirtual || item.isMount)"></span>
       <span v-else :title="modifiedTitle">
         {{ formatDate(item.modified) }}
         <span v-if="modifiedMarker" class="file-item__meta-marker">{{ modifiedMarker }}</span>
@@ -133,7 +133,8 @@ import { formatFileSize } from "@/utils/fileUtils.js";
 import { getFileIcon as getFileIconSvg } from "@/utils/fileTypeIcons.js";
 import { formatDateTime } from "@/utils/timeUtils.js";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const bi = (zh, en) => (locale.value?.startsWith("en") ? en : zh);
 
 const props = defineProps({
   item: { type: Object, required: true },
@@ -158,11 +159,12 @@ const fileIcon = computed(() => getFileIconSvg(props.item, props.darkMode));
 
 // 入场动画状态
 const isEntering = ref(true);
-const enterDelay = computed(() => Math.min(props.index * 30, 300));
+const ENTER_ANIMATION_MAX_INDEX = 24;
+const enterDelay = computed(() => Math.min(props.index * 18, 240));
 
 // 组件挂载后移除入场动画状态
 onMounted(() => {
-  if (props.animationsEnabled) {
+  if (props.animationsEnabled && props.index < ENTER_ANIMATION_MAX_INDEX) {
     setTimeout(() => {
       isEntering.value = false;
     }, 300 + enterDelay.value);
@@ -211,8 +213,8 @@ const sizeMarker = computed(() => {
 const sizeTitle = computed(() => {
   if (!props.item?.isDirectory || props.item?.isVirtual) return undefined;
   if (!isValidSize(props.item?.size)) return undefined;
-  if (props.item?.size_source === "index") return "索引计算（无法实时）";
-  if (props.item?.size_source === "compute") return "递归计算（性能损耗）";
+  if (props.item?.size_source === "index") return bi("索引计算（无法实时）", "Estimated from index (not real-time)");
+  if (props.item?.size_source === "compute") return bi("递归计算（性能损耗）", "Computed recursively");
   return undefined;
 });
 
@@ -227,8 +229,8 @@ const modifiedMarker = computed(() => {
 const modifiedTitle = computed(() => {
   if (!props.item?.isDirectory || props.item?.isVirtual) return undefined;
   if (!props.item?.modified) return undefined;
-  if (props.item?.modified_source === "index") return "时间来自索引兜底（不一定实时）";
-  if (props.item?.modified_source === "compute") return "时间来自递归计算（可能较慢）";
+  if (props.item?.modified_source === "index") return bi("时间来自索引兜底（不一定实时）", "Time from index fallback (may not be real-time)");
+  if (props.item?.modified_source === "compute") return bi("时间来自递归计算（可能较慢）", "Time computed recursively");
   return undefined;
 });
 
@@ -250,8 +252,8 @@ const storageBackendBadgeClass = computed(() => {
 
 const storageBackendBadgeTitle = computed(() => {
   const backend = String(props.item?.storage_backend || "").toLowerCase();
-  if (backend === "xet") return "HF Xet 存储";
-  if (backend === "lfs") return "Git LFS 指针文件";
+  if (backend === "xet") return bi("HF Xet 存储", "HF Xet storage");
+  if (backend === "lfs") return bi("Git LFS 指针文件", "Git LFS pointer file");
   return undefined;
 });
 </script>
