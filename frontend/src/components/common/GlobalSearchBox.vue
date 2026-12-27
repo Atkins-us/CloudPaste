@@ -113,10 +113,9 @@ const handleInput = (event) => {
 };
 
 const clearSearch = () => {
-  emit("update:modelValue", "");
-  emit("search", "");
-  emit("clear");
-
+  // 先取消待触发的防抖搜索，只发 clear 一个出口，避免清除后又被旧搜索覆盖
   emitSearchDebounced.cancel?.();
+  emit("update:modelValue", "");
+  emit("clear");
 };
 </script>

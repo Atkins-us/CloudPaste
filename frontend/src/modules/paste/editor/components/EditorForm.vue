@@ -4,7 +4,7 @@
       <div class="form-group">
         <label class="form-label" :class="darkMode ? 'text-gray-300' : 'text-gray-700'">{{ $t("markdown.form.title") }}</label>
         <input
-          type="text"
+          type="password" autocomplete="new-password"
           class="form-input"
           :class="getInputClasses()"
           :placeholder="$t('markdown.form.titlePlaceholder')"

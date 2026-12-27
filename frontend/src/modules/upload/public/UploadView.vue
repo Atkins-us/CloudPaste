@@ -19,7 +19,7 @@
       <div class="card upload-card mb-6 p-4 sm:p-6">
         <UppyShareUploader
           :dark-mode="darkMode"
-          :loading="loadingFiles"
+          :loading="loadingFiles || storageConfigsStore.isLoading"
           :is-admin="isAdmin"
           :storage-configs="storageConfigsStore.sortedConfigs"
           @upload-success="handleUploadSuccess"

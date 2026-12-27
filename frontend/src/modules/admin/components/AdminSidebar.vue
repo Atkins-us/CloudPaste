@@ -73,8 +73,8 @@
           </div>
         </div>
 
-        <div class="flex-1 flex flex-col overflow-y-auto pt-4">
-          <nav class="flex-1 px-2 space-y-1">
+        <div class="flex-1 flex flex-col min-h-0 pt-4">
+          <nav class="flex-1 min-h-0 overflow-y-auto px-2 space-y-1">
             <template v-for="item in visibleMenuItems">
               <!-- 普通菜单项 -->
               <router-link
@@ -236,8 +236,10 @@
               </div>
             </template>
 
+          </nav>
+          <div class="flex-shrink-0 px-2 pb-3">
             <!-- 退出登录按钮 -->
-            <div class="pt-4 mt-4 border-t" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
+            <div class="pt-3 mt-1 border-t" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
               <a
                 @click="handleLogout"
                 :class="[
@@ -284,8 +286,7 @@
                 </a>
               </div>
             </div>
-          </nav>
-          <div class="h-6"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -328,8 +329,8 @@
           </div>
 
           <!-- 移动端菜单内容 -->
-          <div class="flex-1 overflow-y-auto pt-4">
-            <nav class="cp-drawer-nav px-4 space-y-2">
+          <div class="flex-1 flex flex-col min-h-0 pt-4">
+            <nav class="cp-drawer-nav flex-1 min-h-0 overflow-y-auto px-4 space-y-2">
               <!-- 这里复制桌面端的菜单结构，但使用移动端样式 -->
               <template v-for="item in visibleMenuItems">
                 <!-- 普通菜单项 -->
@@ -419,8 +420,10 @@
                 </div>
               </template>
 
+            </nav>
+            <div class="flex-shrink-0 px-4 pb-4">
               <!-- 退出登录按钮 -->
-              <div class="pt-4 mt-4 border-t" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
+              <div class="pt-3 mt-1 border-t" :class="darkMode ? 'border-gray-700' : 'border-gray-200'">
                 <a
                   @click="handleLogout"
                   :class="[
@@ -449,8 +452,7 @@
                   </a>
                 </div>
               </div>
-            </nav>
-            <div class="h-6"></div>
+            </div>
           </div>
         </div>
       </div>

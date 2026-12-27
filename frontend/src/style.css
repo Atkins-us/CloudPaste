@@ -343,3 +343,10 @@ html[data-cp-perf="lite"] .cp-skeleton{animation-duration:1.6s!important}
 @media(max-width:640px){.fixed.inset-0.z-\[160\],.fixed.inset-0.z-\[170\]{align-items:flex-end !important;padding:0 !important}.fixed.inset-0.z-\[160\]>div.relative,.fixed.inset-0.z-\[170\]>div.relative{border-radius:28px 28px 0 0 !important;width:100% !important;max-width:100% !important}}
 .mx-context-menu,.context-menu,.lang-menu{z-index:180 !important}
 select{color-scheme:light dark}
+
+/* 编辑器全屏：脱离容器高度/裁切，Esc 由 Vditor 自带处理，按钮可再点退出 */
+.vditor--fullscreen{position:fixed !important;inset:0 !important;width:100vw !important;height:100dvh !important;max-height:none !important;z-index:300 !important;border-radius:0 !important;background:var(--cp-bg)}
+.vditor--fullscreen .vditor-content{height:calc(100dvh - 42px) !important}
+.vditor-editor-wrapper:has(.vditor--fullscreen){overflow:visible !important}
+.vditor-toolbar{overflow:visible !important;flex-wrap:wrap}
+.vditor-panel{max-height:min(60dvh,420px);overflow-y:auto;z-index:290 !important}

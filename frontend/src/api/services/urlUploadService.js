@@ -8,6 +8,7 @@ import { post } from "../client";
 import { getFullApiUrl } from "../config";
 import { completeFileUpload } from "./fileService";
 import { createLogger } from "@/utils/logger.js";
+import { buildAuthHeaders } from "@/modules/security/index.js";
 
 const log = createLogger("UrlUpload");
 
@@ -77,7 +78,7 @@ export async function fetchUrlContent(options) {
       log.debug(`检测到跨域问题，切换到代理模式获取URL: ${options.url}`);
       // 使用代理URL重试
       const proxyUrl = getProxyUrl(options.url);
-      return await fetchFromUrl(proxyUrl, options.onProgress, options.setXhr, "proxyDownload");
+      return await fetchFromUrl(proxyUrl, options.onProgress, options.setXhr, "proxyDownload", buildAuthHeaders({}));
     }
 
     // 其他错误则直接抛出
@@ -94,11 +95,14 @@ export async function fetchUrlContent(options) {
  * @returns {Promise<Blob>} 获取到的内容Blob
  * @private
  */
-function fetchFromUrl(url, onProgress, setXhr, phaseType) {
+function fetchFromUrl(url, onProgress, setXhr, phaseType, headers = null) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("GET", url);
     xhr.responseType = "blob";
+    if (headers) {
+      Object.entries(headers).forEach(([k, v]) => { if (v) xhr.setRequestHeader(k, v); });
+    }
 
     // 如果提供了setXhr回调，则传递xhr引用
     if (setXhr) {

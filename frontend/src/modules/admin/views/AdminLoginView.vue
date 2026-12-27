@@ -217,7 +217,7 @@ onMounted(async () => {
 
         <form v-if="isApiKeyMode" class="login-form" @submit.prevent="handleLogin">
           <label class="field"><span>{{ $t("admin.login.apiKey") }}</span>
-            <input id="apiKey" v-model="apiKeyForm.apiKey" name="apiKey" type="text" required autocomplete="off" spellcheck="false" />
+            <input id="apiKey" v-model="apiKeyForm.apiKey" name="apiKey" type="password" required autocomplete="off" spellcheck="false" />
           </label>
           <label class="remember"><input id="remember-api-key" v-model="rememberMe" type="checkbox" /><span>{{ $t("admin.login.rememberMe") }}</span></label>
           <p v-if="error" class="error-box" role="alert">{{ error }}</p>

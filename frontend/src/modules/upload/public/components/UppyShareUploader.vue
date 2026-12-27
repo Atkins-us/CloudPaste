@@ -52,7 +52,7 @@
               required
               @change="onStorageConfigChange"
             > 
-              <option value="" disabled selected>{{ storageConfigs.length ? t("file.selectStorage") : t("file.noStorage") }}</option>
+              <option value="" disabled selected>{{ loading ? t("common.loading", "加载中…") : storageConfigs.length ? t("file.selectStorage") : t("file.noStorage") }}</option>
               <option v-for="config in storageConfigs" :key="config.id" :value="config.id">{{ formatStorageOptionLabel(config) }}</option>
             </select>
             <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -123,7 +123,8 @@
         <div class="form-group flex flex-col">
           <label class="form-label text-sm font-medium mb-1.5" :class="darkMode ? 'text-gray-300' : 'text-gray-700'">{{ t("file.passwordProtection") }}</label>
           <input
-            type="text"
+            type="password"
+            autocomplete="new-password"
             v-model="formData.password"
             class="form-input w-full rounded-md shadow-sm focus:ring-2 focus:ring-offset-1 focus:border-transparent"
             :class="[
@@ -312,7 +313,7 @@ const canUseFormMode = ref(true);
 const errorMessage = ref("");
 const isUploading = ref(false);
 const mediaPlugins = ref([]);
-const maxFileSizeMB = ref(100);
+const maxFileSizeMB = ref(null); // 未加载完成前不展示/不套用默认 100MB，避免假中间态
 const maxUploadBytes = computed(() => (maxFileSizeMB.value > 0 ? maxFileSizeMB.value * 1024 * 1024 : null));
 
 // 分享设置表单

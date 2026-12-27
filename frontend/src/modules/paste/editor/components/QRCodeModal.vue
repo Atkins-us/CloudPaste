@@ -1,7 +1,8 @@
 <template>
-  <div v-if="visible" class="fixed inset-0 flex items-center justify-center z-50">
+  <Teleport to="body">
+  <div v-if="visible" class="fixed inset-0 flex items-center justify-center z-[170] p-4" role="dialog" aria-modal="true">
     <div class="absolute inset-0 bg-black opacity-50" @click="closeModal"></div>
-    <div class="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-lg max-w-md w-full relative z-10">
+    <div class="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-lg max-w-md w-full max-h-[92dvh] overflow-y-auto relative z-10">
       <button @click="closeModal" class="absolute top-3 right-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
         <IconClose size="lg" aria-hidden="true" />
       </button>
@@ -24,10 +25,12 @@
       </div>
     </div>
   </div>
+  </Teleport>
 </template>
 
 <script setup>
 import { ref, watch } from "vue";
+import { onKeyStroke } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { generateQRCode as createQRCodeImage } from "@/utils/qrcodeUtils.js";
 import { IconClose } from "@/components/icons";
@@ -73,6 +76,7 @@ const generateQRCode = async (url) => {
 const closeModal = () => {
   emit("close");
 };
+onKeyStroke("Escape", () => { if (props.visible) closeModal(); });
 
 // 下载二维码
 const downloadQRCode = () => {

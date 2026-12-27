@@ -115,8 +115,8 @@
         <!-- 删除按钮 -->
         <button
           @click.stop="$emit('delete', item)"
-          class="file-item__action-btn w-8 h-8 rounded-full flex items-center justify-center transition-all bg-transparent text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 transform hover:scale-110"
-          :title="t('mount.fileItem.delete')"
+          class="file-item__action-btn w-8 h-8 rounded-full flex items-center justify-center transition-all bg-transparent text-gray-400 opacity-50 hover:opacity-100 hover:text-red-600 dark:text-gray-500 dark:hover:text-red-400"
+          :title="`${t('mount.fileItem.delete')}: ${item.name}`" :aria-label="`${t('mount.fileItem.delete')}: ${item.name}`"
         >
           <IconDelete class="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
         </button>

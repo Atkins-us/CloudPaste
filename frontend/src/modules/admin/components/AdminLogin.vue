@@ -133,7 +133,7 @@ const handleApiKeyLogin = async () => {
           <div>
             <label for="apiKey" class="block text-sm font-medium leading-6" :class="darkMode ? 'text-gray-200' : 'text-gray-900'">{{ $t("admin.login.apiKey") }}</label>
             <div class="mt-2">
-              <input id="apiKey" v-model="apiKeyForm.apiKey" name="apiKey" type="text" required class="form-input" />
+              <input id="apiKey" v-model="apiKeyForm.apiKey" name="apiKey" type="password" required class="form-input" />
             </div>
           </div>
 

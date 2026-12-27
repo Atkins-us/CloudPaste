@@ -139,6 +139,7 @@ const STORAGE_TYPE_COLORS = {
 
 // 加载状态
 const isLoading = ref(true);
+const hasLoaded = ref(false);
 const error = ref(null);
 
 // 图表显示类型切换
@@ -479,6 +480,8 @@ const getStorageTypeName = (type) => {
 
 // 格式化存储大小
 const formatBytes = (bytes, decimals = 2) => {
+  if (!Number.isFinite(Number(bytes)) || Number(bytes) <= 0) return `0 ${t("admin.dashboard.storageUnits.bytes")}`;
+  bytes = Number(bytes);
   if (bytes === 0) return `0 ${t("admin.dashboard.storageUnits.bytes")}`;
 
   const k = 1024;
@@ -515,7 +518,8 @@ const totalWeekFiles = computed(() => {
 const weeklyMaxValues = computed(() => {
   const combinedData = [];
   for (let i = 0; i < 7; i++) {
-    combinedData.push(statsData.value.lastWeekPastes[i] + statsData.value.lastWeekFiles[i]);
+    const a = Number(statsData.value.lastWeekPastes[i]); const b = Number(statsData.value.lastWeekFiles[i]);
+    combinedData.push((Number.isFinite(a) ? a : 0) + (Number.isFinite(b) ? b : 0));
   }
   return {
     maxDay: combinedData.indexOf(Math.max(...combinedData)),
@@ -654,6 +658,7 @@ const fetchDashboardStats = async () => {
     ]);
 
     statsData.value = normalizeDashboardData(dashboardData || {});
+    hasLoaded.value = true;
     // 重置选中的存储桶
     selectedStorageId.value = null;
   } catch (err) {
@@ -746,7 +751,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
               {{ t("admin.dashboard.totalPastes") }}
             </p>
             <p class="mt-1 text-2xl font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">
-              {{ statsData.totalPastes }}
+              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ statsData.totalPastes }}</span>
             </p>
           </div>
           <div class="h-12 w-12 rounded-lg flex items-center justify-center" :class="darkMode ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-600'">
@@ -763,7 +768,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
               {{ t("admin.dashboard.totalFiles") }}
             </p>
             <p class="mt-1 text-2xl font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">
-              {{ statsData.totalFiles }}
+              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ statsData.totalFiles }}</span>
             </p>
           </div>
           <div class="h-12 w-12 rounded-lg flex items-center justify-center" :class="darkMode ? 'bg-green-500/20 text-green-400' : 'bg-green-100 text-green-600'">
@@ -780,7 +785,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
               {{ t("admin.dashboard.totalApiKeys") }}
             </p>
             <p class="mt-1 text-2xl font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">
-              {{ statsData.totalApiKeys }}
+              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ statsData.totalApiKeys }}</span>
             </p>
           </div>
           <div class="h-12 w-12 rounded-lg flex items-center justify-center" :class="darkMode ? 'bg-purple-500/20 text-purple-400' : 'bg-purple-100 text-purple-600'">
@@ -797,7 +802,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
               {{ t("admin.dashboard.totalStorageConfigs") }}
             </p>
             <p class="mt-1 text-2xl font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">
-              {{ statsData.totalStorageConfigs }}
+              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ statsData.totalStorageConfigs }}</span>
             </p>
           </div>
           <div class="h-12 w-12 rounded-lg flex items-center justify-center" :class="darkMode ? 'bg-orange-500/20 text-orange-400' : 'bg-orange-100 text-orange-600'">
@@ -868,8 +873,8 @@ useEventListener(window, "languageChanged", handleLanguageChange);
         <!-- 使用量显示 -->
         <div class="flex justify-between items-center mb-1.5">
           <span class="text-sm" :class="darkMode ? 'text-gray-300' : 'text-gray-500'">
-            {{ formatBytes(currentBucketData.usedStorage) }} /
-            {{ currentBucketData.totalStorage > 0 ? formatBytes(currentBucketData.totalStorage) : t("admin.dashboard.unlimited") }}
+<span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:150px;height:18px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ formatBytes(currentBucketData.usedStorage) }} /
+            {{ currentBucketData.totalStorage > 0 ? formatBytes(currentBucketData.totalStorage) : t("admin.dashboard.unlimited") }}</span>
           </span>
           <span
             v-if="currentBucketData.totalStorage > 0"
@@ -1128,7 +1133,8 @@ useEventListener(window, "languageChanged", handleLanguageChange);
         </h3>
 
         <!-- 无数据提示 -->
-        <div v-if="storageTypeDistribution.length === 0" class="text-center py-4">
+        <div v-if="!hasLoaded" class="cp-skeleton" style="height:72px" aria-hidden="true"></div>
+        <div v-else-if="storageTypeDistribution.length === 0" class="text-center py-4">
           <p class="text-sm" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
             {{ t("admin.dashboard.noStorageConfigs") }}
           </p>
@@ -1340,7 +1346,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
                 <p class="text-xs font-medium" :class="darkMode ? 'text-yellow-200' : 'text-yellow-700'">
                   {{ t("admin.dashboard.highestDailyActivity") }}
                 </p>
-                <p class="text-lg font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">{{ weeklyMaxValues.maxValue }} {{ t("admin.dashboard.items") }}</p>
+                <p class="text-lg font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">{{ hasLoaded && Number.isFinite(weeklyMaxValues.maxValue) ? weeklyMaxValues.maxValue : 0 }} {{ t("admin.dashboard.items") }}</p>
               </div>
             </div>
           </div>

@@ -63,6 +63,7 @@ export function useFileManagement(userType = "admin", { confirmFn } = {}) {
         const { pagination } = await fileShareStore.loadList({
           limit: base.pagination.limit,
           offset: base.pagination.offset,
+          search: "",
         });
         base.updatePagination(pagination, "offset");
         base.updateLastRefreshTime();

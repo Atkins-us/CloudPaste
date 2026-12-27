@@ -26,7 +26,20 @@ const emit = defineEmits(["logout"]);
 const passwordForm = ref({
   currentPassword: "",
   newPassword: "",
+  confirmPassword: "",
   newUsername: "",
+});
+const currentUsername = computed(() => authStore.username || authStore.user?.username || authStore.adminInfo?.username || "admin");
+const passwordStrength = computed(() => {
+  const v = passwordForm.value.newPassword || "";
+  if (!v) return { score: 0, label: "" };
+  let score = 0;
+  if (v.length >= 8) score++;
+  if (v.length >= 12) score++;
+  if (/[a-z]/.test(v) && /[A-Z]/.test(v)) score++;
+  if (/\d/.test(v)) score++;
+  if (/[^A-Za-z0-9]/.test(v)) score++;
+  return { score, label: score <= 2 ? "弱" : score <= 3 ? "中" : "强" };
 });
 
 // 密码更改状态（仅用于控制加载状态）
@@ -52,6 +65,11 @@ const handleChangePassword = async (event) => {
     return;
   }
 
+  if (passwordForm.value.newPassword && passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
+    showError("两次输入的新密码不一致");
+    return;
+  }
+
   // 如果新密码与当前密码相同，给出提示（虽然后端也会验证，但前端提前验证可以减少无效请求）
   if (passwordForm.value.newPassword && passwordForm.value.newPassword === passwordForm.value.currentPassword) {
     const message = t("admin.account.messages.samePassword");
@@ -73,6 +91,7 @@ const handleChangePassword = async (event) => {
     passwordForm.value = {
       currentPassword: "",
       newPassword: "",
+      confirmPassword: "",
       newUsername: "",
     };
 
@@ -152,6 +171,7 @@ const handleChangePassword = async (event) => {
         <h2 class="text-lg font-medium mb-4 pb-2 border-b border-gray-200 dark:border-gray-700">{{ t("admin.account.adminInfo.title") }}</h2>
         <div class="space-y-4">
           <p class="text-sm" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">{{ t("admin.account.adminInfo.description") }}</p>
+          <p class="text-sm" :class="darkMode ? 'text-gray-300' : 'text-gray-700'">当前用户名：<strong>{{ currentUsername }}</strong></p>
 
           <form @submit="handleChangePassword" class="space-y-6">
             <!-- 新用户名 -->
@@ -248,6 +268,26 @@ const handleChangePassword = async (event) => {
                 <p class="mt-1 text-xs" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
                   {{ t("admin.account.adminInfo.newPasswordHint") }}
                 </p>
+                <div v-if="passwordForm.newPassword" class="mt-2" aria-live="polite">
+                  <div class="h-1.5 rounded-full overflow-hidden" :class="darkMode ? 'bg-gray-700' : 'bg-gray-200'">
+                    <div class="h-full rounded-full transition-all" :style="{ width: (passwordStrength.score * 20) + '%' }" :class="passwordStrength.score <= 2 ? 'bg-red-500' : passwordStrength.score <= 3 ? 'bg-amber-500' : 'bg-green-500'"></div>
+                  </div>
+                  <p class="mt-1 text-xs" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">密码强度：{{ passwordStrength.label }}（建议 12 位以上，含大小写、数字与符号）</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 确认新密码 -->
+            <div class="setting-item grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+              <div class="md:col-span-1">
+                <label for="confirmPassword" class="block text-sm font-medium" :class="darkMode ? 'text-gray-200' : 'text-gray-700'">确认新密码</label>
+              </div>
+              <div class="md:col-span-2">
+                <input type="password" name="confirmPassword" id="confirmPassword" autocomplete="new-password" v-model="passwordForm.confirmPassword"
+                  class="block w-full rounded border shadow-sm pl-3 pr-10 py-2 text-sm"
+                  :class="darkMode ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400 focus:ring-blue-500 focus:border-blue-500' : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500 focus:ring-blue-500 focus:border-blue-500'"
+                  placeholder="再次输入新密码" />
+                <p v-if="passwordForm.confirmPassword && passwordForm.confirmPassword !== passwordForm.newPassword" class="mt-1 text-xs text-red-500">两次输入的新密码不一致</p>
               </div>
             </div>
 

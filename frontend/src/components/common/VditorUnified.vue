@@ -510,6 +510,17 @@ watch(
 watch(
   () => props.isPlainTextMode,
   async (newMode, oldMode) => {
+    if (newMode && oldMode !== newMode) {
+      // 切到纯文本：先把 Markdown 编辑器当前正文同步过来，避免丢内容
+      try {
+        const cur = editor && typeof editor.getValue === "function" ? editor.getValue() : (props.modelValue || "");
+        plainTextContent.value = cur;
+        originalPlainTextContent.value = cur;
+        lastKnownValue = cur;
+      } catch (e) {
+        plainTextContent.value = props.modelValue || plainTextContent.value;
+      }
+    }
     if (!newMode && oldMode !== newMode) {
       // 切换到Markdown模式
       await nextTick();
@@ -525,13 +536,15 @@ watch(
         editor = null;
       }
 
+      // 切回 Markdown 时保留纯文本正文
+      const preserved = plainTextContent.value || props.modelValue || "";
       // 初始化编辑器
       const initializeEditor = async () => {
         try {
           await initEditor();
 
           // 设置内容
-          const contentToSet = plainTextContent.value || "";
+          const contentToSet = preserved;
           if (contentToSet) {
             safeSetValue(contentToSet);
           }

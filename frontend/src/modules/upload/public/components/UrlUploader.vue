@@ -188,7 +188,7 @@
                   :disabled="!storageConfigs.length || loading || isUploading"
                   required
                 >
-                  <option value="" disabled selected>{{ storageConfigs.length ? t("file.selectStorage") : t("file.noStorage") }}</option>
+                  <option value="" disabled selected>{{ storageConfigsStore.isLoading ? t("common.loading", "加载中…") : storageConfigs.length ? t("file.selectStorage") : t("file.noStorage") }}</option>
                   <option v-for="config in storageConfigs" :key="config.id" :value="config.id">{{ formatStorageOptionLabel(config) }}</option>
                 </select>
                 <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -272,7 +272,8 @@
             <div class="form-group flex flex-col">
               <label class="form-label text-sm font-medium mb-1.5" :class="darkMode ? 'text-gray-300' : 'text-gray-700'">{{ t("file.passwordProtection") }}</label>
               <input
-                type="text"
+                type="password"
+                autocomplete="new-password"
                 v-model="formData.password"
                 class="form-input w-full rounded-md shadow-sm focus:ring-2 focus:ring-offset-1 focus:border-transparent"
                 :class="[
@@ -938,6 +939,7 @@ const submitUpload = async () => {
     if (isCancelled.value) {
       currentStage.value = "cancelled";
     } else {
+      urlError.value = "";
       emit("upload-error", error);
     }
   } finally {

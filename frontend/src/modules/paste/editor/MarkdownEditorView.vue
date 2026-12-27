@@ -70,7 +70,7 @@
       :secondary-tooltip="t('markdown.copyRawLink')"
       :secondary-success-text="t('markdown.rawLinkCopied')"
       :secondary-failure-text="t('markdown.copyFailed')"
-      :show-countdown="true"
+      :show-countdown="false"
       :countdown-seconds="15"
       :countdown-formatter="formatCountdownText"
       @show-qr-code="showQRCode"
@@ -219,8 +219,7 @@ const handleStatusMessage = (payload) => {
 };
 
 const handleCountdownEnd = () => {
-  shareLink.value = "";
-  currentSharePassword.value = "";
+  // 链接不再倒计时自动隐藏，避免用户没复制就消失
 };
 
 // 导航到管理页面
