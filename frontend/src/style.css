@@ -51,7 +51,7 @@ h3{font-size:var(--cp-text-xl);line-height:1.25;letter-spacing:-.02em;font-weigh
 :focus-visible{outline:none;box-shadow:var(--cp-ring)}
 button{font-weight:600}
 button:active{transform:scale(.975)}
-button:disabled{opacity:.6;filter:saturate(.5)}
+button:disabled{opacity:.45;filter:saturate(.35);cursor:not-allowed;box-shadow:none}
 a,button,input,select,textarea{transition:border-color var(--cp-dur-fast) var(--cp-ease),background-color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur-fast) var(--cp-ease),opacity var(--cp-dur-fast) var(--cp-ease),filter var(--cp-dur-fast) var(--cp-ease)}
 input,select,textarea{border-radius:var(--cp-radius);max-width:100%}
 select{padding-right:42px}
@@ -126,12 +126,7 @@ aside{transition:transform .48s var(--cp-ease)}
 /* 入场交错动画与页面过渡 */
 @keyframes cp-page-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes cp-pop-in{from{opacity:0;transform:translateY(16px) scale(.975)}to{opacity:1;transform:none}}
-main>*{animation:cp-page-in var(--cp-dur-slow) var(--cp-ease) both}
-main>*:nth-child(2){animation-delay:.06s}
-main>*:nth-child(3){animation-delay:.12s}
-main>*:nth-child(4){animation-delay:.18s}
-main>*:nth-child(5){animation-delay:.24s}
-main>*:nth-child(n+6){animation-delay:.3s}
+main>*{animation:cp-page-in .22s var(--cp-ease) both}
 @keyframes cp-shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
 .animate-pulse{background:linear-gradient(100deg,rgba(147,51,234,.09) 40%,rgba(217,70,239,.22) 50%,rgba(34,211,238,.1) 60%);background-size:200% 100%;animation:cp-shimmer 1.4s linear infinite}
 
@@ -288,7 +283,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#a855f7;box-sh
 .cp-route-skeleton.on{opacity:1;transform:none}
 .cp-route-skeleton .row{height:54px}
 .cp-route-skeleton .row.tall{height:110px}
-.shell-view{animation:cp-content-in .55s var(--cp-ease) both}
+.shell-view{animation:cp-content-in .22s var(--cp-ease) both}
 @keyframes cp-content-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 /* 共享元素过渡 */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.5s;animation-timing-function:cubic-bezier(.22,1,.36,1)}
@@ -350,3 +345,44 @@ select{color-scheme:light dark}
 .vditor-editor-wrapper:has(.vditor--fullscreen){overflow:visible !important}
 .vditor-toolbar{overflow:visible !important;flex-wrap:wrap}
 .vditor-panel{max-height:min(60dvh,420px);overflow-y:auto;z-index:290 !important}
+
+/* 第二批：主题背景随换/首页图层去硬边/浮层统一/悬停与禁用/长列表封顶 */
+body{transition:background .2s var(--cp-ease),color .2s var(--cp-ease)}
+.shell-main::before{opacity:.2;-webkit-mask-image:radial-gradient(ellipse 92% 88% at 50% 18%,#000 34%,transparent 86%);mask-image:radial-gradient(ellipse 92% 88% at 50% 18%,#000 34%,transparent 86%)}
+.dark .shell-main::before{opacity:.26}
+html[data-cp-theme="obsidian"] .shell-main::before{filter:hue-rotate(52deg) saturate(.85)}
+html[data-cp-theme="mist"] .shell-main::before{filter:grayscale(.92) saturate(.25);opacity:.13}
+html[data-cp-theme="obsidian"] .cp-curtain-art,html[data-cp-theme="obsidian"] .cp-splash-art{filter:hue-rotate(52deg) saturate(.85)}
+html[data-cp-theme="mist"] .cp-curtain-art,html[data-cp-theme="mist"] .cp-splash-art{filter:grayscale(.92) saturate(.25)}
+/* 下拉/菜单/面板：缩放淡入 + 不被裁切的层级 */
+.lang-menu,.fx-panel,.mx-context-menu,.context-menu{animation:cp-pop-in .16s var(--cp-ease) both;transform-origin:top right}
+.vditor-panel{animation:cp-pop-in .16s var(--cp-ease) both}
+[role="tooltip"],.vditor-tooltipped::after{max-width:min(280px,80vw);white-space:normal}
+/* 可点击卡片悬停暗示，不可点击不误导 */
+a .card,.card[role="button"],button.card{cursor:pointer}
+.card{transition:transform .2s var(--cp-ease),box-shadow .2s var(--cp-ease),border-color .2s var(--cp-ease)}
+/* 列表/网格切换短淡入；长列表入场动画封顶（第 24 项后不再延迟） */
+.file-item{animation:cp-content-in .2s var(--cp-ease) both}
+.file-item:nth-child(n+25){animation:none}
+/* toast 不被顶栏切半、长文本不顶动布局 */
+.Notivue__notification{max-width:min(420px,calc(100vw - 24px))}
+@media(prefers-reduced-motion:reduce){.lang-menu,.fx-panel,.file-item{animation:none}}
+
+/* 第三批：一致性/数据展示/移动端 */
+.file-item__action-btn{width:40px !important;height:40px !important;min-width:40px}
+.file-item__action-btn svg{width:18px;height:18px}
+button:disabled,[aria-disabled="true"]{cursor:not-allowed}
+input:disabled,select:disabled,textarea:disabled{opacity:.55;filter:saturate(.4);cursor:not-allowed}
+/* 语义色：危险红、警告橙保留；主操作统一品牌渐变（蓝按钮已映射） */
+.bg-orange-500,.bg-orange-600{background:linear-gradient(120deg,#f59e0b,#ea580c);color:#fff}
+@media(max-width:768px){
+  .text-xs{font-size:13px}
+  input,select,textarea{font-size:16px}
+  .uppy-Dashboard-actions,.uppy-DashboardContent-actions{flex-wrap:wrap;gap:8px}
+  .vditor-toolbar{flex-wrap:nowrap;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .vditor-toolbar::-webkit-scrollbar{display:none}
+}
+@media(pointer:coarse){
+  .file-item__action-btn{width:44px !important;height:44px !important}
+  table button,table a{min-height:40px}
+}

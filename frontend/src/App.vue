@@ -72,11 +72,15 @@ let curtainTimer = null;
 const pageTitleKeys = { home: "nav.home", upload: "nav.upload", "mount-explorer": "nav.mountExplorer", admin: "nav.admin" };
 watch(() => route.fullPath, (to, from) => {
   if (!from || splashPhase.value !== "gone") return;
+  const isAdminRoute = String(to || "").startsWith("/admin");
+  routeSkeleton.value = true;
+  setTimeout(()=>{routeSkeleton.value=false;},perfLite()?260:420);
+  if (isAdminRoute) return; // 后台高频操作不放全屏过场，只用局部骨架
   curtainTitleKey.value = pageTitleKeys[activePage.value] || "app.title";
-  curtainPhase.value = "in"; routeSkeleton.value = true; playFx("nav"); setTimeout(()=>{routeSkeleton.value=false;},perfLite()?380:780);
+  curtainPhase.value = "in"; playFx("nav");
   clearTimeout(curtainTimer);
-  curtainTimer = setTimeout(() => { curtainPhase.value = "out"; }, perfLite()?300:620);
-  setTimeout(() => { if (curtainPhase.value === "out") curtainPhase.value = "idle"; }, perfLite()?650:1350);
+  curtainTimer = setTimeout(() => { curtainPhase.value = "out"; }, perfLite()?220:380);
+  setTimeout(() => { if (curtainPhase.value === "out") curtainPhase.value = "idle"; }, perfLite()?480:820);
 });
 
 
@@ -117,7 +121,7 @@ const probeFps=()=>{
 const cpThemes=[{id:"aurora",label:"极光"},{id:"obsidian",label:"曜石"},{id:"mist",label:"雾白"}];
 const cpTheme=ref(localStorage.getItem("cp-theme")||"aurora");
 const fxOpen=ref(false);
-const fx=ref({sound:true,haptics:true,...JSON.parse(localStorage.getItem("cp-fx")||"{}")});
+const fx=ref({sound:false,haptics:false,...JSON.parse(localStorage.getItem("cp-fx")||"{}")});
 const routeSkeleton=ref(false);
 const glCanvas=ref(null);
 let audioCtx=null, glCleanup=null;
@@ -343,12 +347,12 @@ const isDev = import.meta.env.DEV;
               <div class="fx-themes">
                 <button v-for="th in cpThemes" :key="th.id" type="button" class="fx-theme" :class="{active:cpTheme===th.id}" @click="setTheme(th.id)"><span class="fx-swatch" :data-theme="th.id"></span>{{ th.label }}</button>
               </div>
-              <div class="fx-perf"><span class="fx-perf-label">动画效果 · {{ perfLite() ? "流畅档" : "全效果档" }}</span><div class="fx-perf-btns"><button type="button" :class="{active:perfPref==='auto'}" @click="setPerf('auto')">自动</button><button type="button" :class="{active:perfPref==='lite'}" @click="setPerf('lite')">流畅</button><button type="button" :class="{active:perfPref==='full'}" @click="setPerf('full')">全效果</button></div></div>
+              <div class="fx-perf"><span class="fx-perf-label">动画效果 · 当前{{ perfLite() ? "流畅档" : "全效果档" }}{{ perfPref === "auto" ? "（自动按设备判定）" : "" }}</span><div class="fx-perf-btns"><button type="button" :class="{active:perfPref==='auto'}" @click="setPerf('auto')">自动</button><button type="button" :class="{active:perfPref==='lite'}" @click="setPerf('lite')">流畅</button><button type="button" :class="{active:perfPref==='full'}" @click="setPerf('full')">全效果</button></div></div>
               <label class="fx-row"><span>过场音效</span><input type="checkbox" v-model="fx.sound" @change="saveFx" /></label>
               <label class="fx-row"><span>振动反馈</span><input type="checkbox" v-model="fx.haptics" @change="saveFx" /></label>
             </div>
           </div>
-          <button type="button" class="icon-btn" @click="toggleThemeMode" :aria-label="$t('theme.toggle')">
+          <button type="button" class="icon-btn" @click="toggleThemeMode" :aria-label="$t('theme.toggle')" :title="themeMode === 'auto' ? '深浅色：跟随系统（点击切换）' : themeMode === 'dark' ? '深浅色：深色（点击切换）' : '深浅色：浅色（点击切换）'">
             <span class="sr-only">{{ $t("theme.toggle") }}</span>
             <IconComputerDesktop v-if="themeMode === 'auto'" size="md" aria-hidden="true" />
             <IconMoon v-else-if="themeMode === 'dark'" size="md" aria-hidden="true" />
