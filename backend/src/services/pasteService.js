@@ -1,10 +1,51 @@
 import { ApiStatus } from "../constants/index.js";
 import { generateRandomString, createErrorResponse, validateSlugFormat } from "../utils/common.js";
 import { hashPassword, verifyPassword } from "../utils/crypto.js";
-import { AppError, ValidationError, ConflictError, NotFoundError, AuthenticationError } from "../http/errors.js";
+import { AppError, ValidationError, ConflictError, NotFoundError } from "../http/errors.js";
 import { ensureRepositoryFactory } from "../utils/repositories.js";
+import { mintShareAccessToken, appendShareAccessToken } from "./shareAccessTokenService.js";
 
 const resolveRepositoryFactory = ensureRepositoryFactory;
+
+/**
+ * 为已授权的文本分享生成带短期签名令牌的 raw 直链（替代 ?password=明文）。
+ * @param {{slug:string, password?:string|null, password_hash_internal?:string|null}} paste
+ * @param {string|null} encryptionSecret
+ * @param {string|null} [baseOrigin] 提供时返回绝对 URL
+ */
+export async function buildPasteRawAccess(paste, encryptionSecret, baseOrigin = null) {
+  const slug = paste?.slug;
+  if (!slug) return { rawUrl: null, accessToken: null, accessTokenExpiresAt: null };
+  const base = baseOrigin ? `${String(baseOrigin).replace(/\/+$/, "")}/api/raw/${slug}` : `/api/raw/${slug}`;
+  const passwordHash = paste.password || paste.password_hash_internal || null;
+  if (!passwordHash || !encryptionSecret) {
+    return { rawUrl: base, accessToken: null, accessTokenExpiresAt: null };
+  }
+  try {
+    const minted = await mintShareAccessToken({ kind: "paste", slug, passwordHash, encryptionSecret });
+    if (!minted) return { rawUrl: base, accessToken: null, accessTokenExpiresAt: null };
+    return {
+      rawUrl: appendShareAccessToken(base, minted.token),
+      accessToken: minted.token,
+      accessTokenExpiresAt: minted.expiresAt,
+    };
+  } catch (e) {
+    console.warn("签发文本分享访问令牌失败:", e?.message || e);
+    return { rawUrl: base, accessToken: null, accessTokenExpiresAt: null };
+  }
+}
+
+async function attachPasteRawAccessList(results, encryptionSecret) {
+  if (!Array.isArray(results)) return results;
+  return await Promise.all(
+    results.map(async (paste) => {
+      const { password_hash_internal, ...rest } = paste || {};
+      const access = await buildPasteRawAccess({ ...paste, password: password_hash_internal }, encryptionSecret);
+      return { ...rest, ...access };
+    }),
+  );
+}
+
 
 /**
  * 生成唯一的文本分享短链接slug
@@ -297,7 +338,11 @@ export async function verifyPastePassword(db, slug, password, incrementViews = t
   // 验证密码
   const isValid = await verifyPassword(password, paste.password);
   if (!isValid) {
-    throw new AuthenticationError("密码错误");
+    throw new AppError("你输入的分享密码不正确，请核对后重试。", {
+      status: ApiStatus.UNAUTHORIZED,
+      code: "SHARE_PASSWORD_INCORRECT",
+      expose: true,
+    });
   }
 
   // 查询明文密码
@@ -329,7 +374,7 @@ export async function verifyPastePassword(db, slug, password, incrementViews = t
  * @param {number} offset - 偏移量（优先使用）
  * @returns {Promise<Object>} 分页结果
  */
-export async function getAllPastes(db, page = 1, limit = 10, created_by = null, search = null, offset = null, repositoryFactory = null) {
+export async function getAllPastes(db, page = 1, limit = 10, created_by = null, search = null, offset = null, repositoryFactory = null, encryptionSecret = null) {
   // 使用 Repository
   const factory = resolveRepositoryFactory(db, repositoryFactory);
   const pasteRepository = factory.getPasteRepository();
@@ -376,6 +421,8 @@ export async function getAllPastes(db, page = 1, limit = 10, created_by = null, 
     });
   }
 
+  results = await attachPasteRawAccessList(results, encryptionSecret);
+
   return {
     results,
     pagination: pasteData.pagination,
@@ -391,7 +438,7 @@ export async function getAllPastes(db, page = 1, limit = 10, created_by = null, 
  * @param {string} search - 搜索关键词
  * @returns {Promise<Object>} 分页结果
  */
-export async function getUserPastes(db, apiKeyId, limit = 30, offset = 0, search = null, repositoryFactory = null) {
+export async function getUserPastes(db, apiKeyId, limit = 30, offset = 0, search = null, repositoryFactory = null, encryptionSecret = null) {
   // 使用 Repository
   const factory = resolveRepositoryFactory(db, repositoryFactory);
   const pasteRepository = factory.getPasteRepository();
@@ -438,6 +485,8 @@ export async function getUserPastes(db, apiKeyId, limit = 30, offset = 0, search
     });
   }
 
+  results = await attachPasteRawAccessList(results, encryptionSecret);
+
   return {
     results,
     pagination: pasteData.pagination,
@@ -450,7 +499,7 @@ export async function getUserPastes(db, apiKeyId, limit = 30, offset = 0, search
  * @param {string} id - 文本ID
  * @returns {Promise<Object>} 文本详情
  */
-export async function getPasteById(db, id, repositoryFactory = null) {
+export async function getPasteById(db, id, repositoryFactory = null, encryptionSecret = null) {
   // 使用 Repository
   const factory = resolveRepositoryFactory(db, repositoryFactory);
   const pasteRepository = factory.getPasteRepository();
@@ -463,10 +512,13 @@ export async function getPasteById(db, id, repositoryFactory = null) {
     throw new NotFoundError("文本分享不存在");
   }
 
-  // 添加 has_password 字段
+  // 添加 has_password 字段；不回传密码哈希，raw 直链带短期签名令牌
+  const { password: _passwordHash, ...pasteWithoutHash } = paste;
+  const rawAccess = await buildPasteRawAccess(paste, encryptionSecret);
   const result = {
-    ...paste,
+    ...pasteWithoutHash,
     has_password: !!paste.password,
+    ...rawAccess,
   };
 
   // 如果文本由API密钥创建，获取密钥名称

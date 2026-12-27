@@ -1,7 +1,8 @@
 import { ApiStatus, UserType } from "../../constants/index.js";
 import { AppError, ValidationError, AuthenticationError, NotFoundError } from "../../http/errors.js";
 import { jsonOk } from "../../utils/common.js";
-import { getPasteBySlug, verifyPastePassword, incrementAndCheckPasteViews, isPasteAccessible } from "../../services/pasteService.js";
+import { getPasteBySlug, verifyPastePassword, incrementAndCheckPasteViews, isPasteAccessible, buildPasteRawAccess } from "../../services/pasteService.js";
+import { authorizeShareAccess, shareAccessErrorResponse } from "../../services/shareAccessTokenService.js";
 import { resolvePrincipal } from "../../security/helpers/principal.js";
 import { getEncryptionSecret } from "../../utils/environmentUtils.js";
 import { useRepositories } from "../../utils/repositories.js";
@@ -106,6 +107,7 @@ export const registerPastesPublicRoutes = (router) => {
     }
 
     const result = await incrementAndCheckPasteViews(db, paste.id, paste.max_views);
+    const rawAccess = await buildPasteRawAccess(paste, getEncryptionSecret(c), new URL(c.req.url).origin);
 
     if (result.isLastNormalAccess) {
       return jsonOk(c, {
@@ -120,6 +122,7 @@ export const registerPastesPublicRoutes = (router) => {
         created_by: paste.created_by,
         is_public: paste.is_public,
         hasPassword: false,
+        ...rawAccess,
         isLastView: true,
       }, "获取文本内容成功");
     }
@@ -140,6 +143,7 @@ export const registerPastesPublicRoutes = (router) => {
       created_by: paste.created_by,
       is_public: paste.is_public,
       hasPassword: false,
+      ...rawAccess,
       isLastView: result.isLastView,
     }, "获取文本内容成功");
   });
@@ -150,7 +154,11 @@ export const registerPastesPublicRoutes = (router) => {
     const { password } = await c.req.json();
 
     if (!password) {
-      throw new ValidationError("请提供密码");
+      throw new AppError("请输入分享密码后再验证。", {
+        status: ApiStatus.BAD_REQUEST,
+        code: "SHARE_PASSWORD_REQUIRED",
+        expose: true,
+      });
     }
 
     const paste = await verifyPastePassword(db, slug, password, false);
@@ -158,6 +166,7 @@ export const registerPastesPublicRoutes = (router) => {
     // 再次根据 is_public 与当前访客身份控制访问
     ensurePasteVisibility(c, paste);
     const result = await incrementAndCheckPasteViews(db, paste.id, paste.max_views);
+    const rawAccess = await buildPasteRawAccess(paste, getEncryptionSecret(c), new URL(c.req.url).origin);
 
     if (result.isLastNormalAccess) {
       return jsonOk(c, {
@@ -174,6 +183,7 @@ export const registerPastesPublicRoutes = (router) => {
         updated_at: paste.updated_at,
         created_by: paste.created_by,
         is_public: paste.is_public,
+        ...rawAccess,
         isLastView: true,
       }, "密码验证成功");
     }
@@ -196,6 +206,7 @@ export const registerPastesPublicRoutes = (router) => {
       updated_at: paste.updated_at,
       created_by: paste.created_by,
       is_public: paste.is_public,
+      ...rawAccess,
       isLastView: result.isLastView,
     }, "获取文本内容成功");
   });
@@ -203,54 +214,71 @@ export const registerPastesPublicRoutes = (router) => {
   router.get("/api/raw/:slug", async (c) => {
     const db = c.env.DB;
     const slug = c.req.param("slug");
-    const password = c.req.query("password");
 
-    const run = async () => {
+    try {
       const paste = await getPasteBySlug(db, slug);
 
       // 原始内容同样受 is_public 控制
       ensurePasteVisibility(c, paste);
 
-      if (paste.has_password) {
-        if (!password) {
-          throw new AuthenticationError("需要密码才能访问此内容");
-        }
+      // 短期签名令牌（access_token）优先，旧 ?password= 链接兼容
+      const auth = await authorizeShareAccess({
+        kind: "paste",
+        slug,
+        passwordHash: paste.has_password ? paste.password : null,
+        encryptionSecret: getEncryptionSecret(c),
+        request: c.req.raw,
+      });
+      if (!auth.ok) {
+        return shareAccessErrorResponse(c.req.raw, { ...auth, slug, kind: "paste" });
+      }
 
-        await verifyPastePassword(db, slug, password, false).catch(() => {
-          throw new AuthenticationError("密码错误");
+      if (!isPasteAccessible(paste)) {
+        return shareAccessErrorResponse(c.req.raw, {
+          status: ApiStatus.GONE,
+          code: "SHARE_EXPIRED",
+          title: "文本分享已失效",
+          message: "这个文本分享已过期或已达到最大查看次数，链接已失效。如需继续访问，请联系分享者重新分享。",
+          slug,
+          kind: "paste",
         });
+      }
 
-        const result = await incrementAndCheckPasteViews(db, paste.id, paste.max_views);
-
-        if (result.isDeleted && !result.isLastNormalAccess) {
-          throw new AppError("文本分享已达到最大查看次数", { status: ApiStatus.GONE, code: "PASTE_GONE", expose: true });
-        }
-      } else {
-        if (!isPasteAccessible(paste)) {
-          throw new AppError("文本分享已过期或超过最大查看次数", { status: ApiStatus.GONE, code: "PASTE_GONE", expose: true });
-        }
-
-        const result = await incrementAndCheckPasteViews(db, paste.id, paste.max_views);
-
-        if (result.isDeleted && !result.isLastNormalAccess) {
-          throw new AppError("文本分享已达到最大查看次数", { status: ApiStatus.GONE, code: "PASTE_GONE", expose: true });
-        }
+      const result = await incrementAndCheckPasteViews(db, paste.id, paste.max_views);
+      if (result.isDeleted && !result.isLastNormalAccess) {
+        return shareAccessErrorResponse(c.req.raw, {
+          status: ApiStatus.GONE,
+          code: "SHARE_EXPIRED",
+          title: "已达到最大查看次数",
+          message: "这个文本分享已达到最大查看次数，链接已失效。如需继续访问，请联系分享者重新分享。",
+          slug,
+          kind: "paste",
+        });
       }
 
       c.header("Content-Type", "text/plain; charset=utf-8");
       c.header("Content-Disposition", `inline; filename="${slug}.txt"`);
       return c.text(paste.content);
-    };
-
-    return run().catch((error) => {
-      console.error("获取原始文本内容失败:", error);
-      c.header("Content-Type", "text/plain; charset=utf-8");
-
+    } catch (error) {
       if (error instanceof AppError) {
-        return c.text(error.message, error.status);
+        return shareAccessErrorResponse(c.req.raw, {
+          status: error.status,
+          code: error.code || "SHARE_ACCESS_DENIED",
+          title: error.status === 404 ? "文本分享不存在" : "无法访问",
+          message: error.expose ? error.message : "获取内容失败，请稍后再试。",
+          slug,
+          kind: "paste",
+        });
       }
-
-      return c.text("获取内容失败", ApiStatus.INTERNAL_ERROR);
-    });
+      console.error("获取原始文本内容失败:", error);
+      return shareAccessErrorResponse(c.req.raw, {
+        status: ApiStatus.INTERNAL_ERROR,
+        code: "SHARE_DELIVERY_FAILED",
+        title: "获取内容失败",
+        message: "服务器处理这个分享时出错，请稍后再试。",
+        slug,
+        kind: "paste",
+      });
+    }
   });
 };

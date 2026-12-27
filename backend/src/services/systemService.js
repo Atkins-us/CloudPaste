@@ -4,6 +4,7 @@ import { SETTING_GROUPS } from "../constants/settings.js";
 import { ensureRepositoryFactory } from "../utils/repositories.js";
 import { previewSettingsCache } from "../cache/index.js";
 import { processWeeklyData } from "../utils/common.js";
+import { FsSearchIndexStore, buildFsIndexSummary } from "../storage/fs/search/FsSearchIndexStore.js";
 
 const resolveRepositoryFactory = ensureRepositoryFactory;
 
@@ -56,11 +57,40 @@ export async function getDashboardStats(db, adminId, repositoryFactory) {
     const lastWeekPastes = processWeeklyData(weeklyTrends.pastes);
     const lastWeekFiles = processWeeklyData(weeklyTrends.files);
 
+    // 文件索引摘要：与索引管理健康接口（/api/admin/fs/index/status 的 summary）同口径，
+    // 仪表盘直接展示该字段即可与索引页对齐；存储用量来源里的 fs_index 计数是另一口径（见用量报告 scopeNote）。
+    let fsIndexSummary = null;
+    try {
+      const mountRepository = factory.getMountRepository();
+      const mounts = await mountRepository.findAll(false);
+      const mountIds = mounts.map((m) => String(m?.id)).filter(Boolean);
+      const store = new FsSearchIndexStore(db);
+      const [states, dirtyCountMap, entryCountMap] = await Promise.all([
+        store.getIndexStates(mountIds),
+        store.getDirtyCounts(mountIds),
+        store.getEntryCounts(mountIds).catch(() => new Map()),
+      ]);
+      const items = mounts.map((mount) => {
+        const id = String(mount?.id || "");
+        return {
+          status: states.get(id)?.status ?? "not_ready",
+          dirtyCount: dirtyCountMap.get(id) ?? 0,
+          indexedEntryCount: entryCountMap.get(id)?.entryCount ?? 0,
+          indexedFileCount: entryCountMap.get(id)?.fileCount ?? 0,
+          indexedDirCount: entryCountMap.get(id)?.dirCount ?? 0,
+        };
+      });
+      fsIndexSummary = buildFsIndexSummary(items);
+    } catch (e) {
+      console.warn("获取文件索引摘要失败（仪表盘其余统计不受影响）:", e?.message || e);
+    }
+
     return {
       totalPastes: basicStats.totalPastes,
       totalFiles: basicStats.totalFiles,
       totalApiKeys: basicStats.totalApiKeys,
       totalStorageConfigs: basicStats.totalStorageConfigs ?? basicStats.totalS3Configs ?? 0,
+      fsIndexSummary,
       lastWeekPastes,
       lastWeekFiles,
     };

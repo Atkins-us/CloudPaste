@@ -10,12 +10,14 @@ import {
   batchDeleteUserPastes,
   updatePaste,
   createPaste,
+  buildPasteRawAccess,
 } from "../../services/pasteService.js";
 import { ApiStatus, DbTables, UserType } from "../../constants/index.js";
 import { getPagination, jsonOk, jsonCreated } from "../../utils/common.js";
 import { useRepositories } from "../../utils/repositories.js";
 import { ProxySignatureService } from "../../services/ProxySignatureService.js";
 import { PASTE_URL_PROXY_TICKET_EXPIRES_IN_SECONDS, PASTE_URL_PROXY_TICKET_PATH } from "./urlProxyConfig.js";
+import { hashPassword } from "../../utils/crypto.js";
 
 const getPrincipalContext = (c) => {
   const identity = resolvePrincipal(c, { allowedTypes: [UserType.ADMIN, UserType.API_KEY] });
@@ -60,7 +62,12 @@ export const registerPastesProtectedRoutes = (router) => {
     const created_by = authType === UserType.ADMIN ? userId : authType === UserType.API_KEY ? `apikey:${userId}` : null;
     const paste = await createPaste(db, body, created_by);
 
-    return jsonCreated(c, { ...paste, authorizedBy: authType }, "文本创建成功");
+    // raw 直链带短期签名令牌，前端复制时不再拼明文密码
+    const rawAccess = await buildPasteRawAccess(
+      { slug: paste.slug, password: body.password ? await hashPassword(body.password) : null },
+      getEncryptionSecret(c),
+    );
+    return jsonCreated(c, { ...paste, ...rawAccess, authorizedBy: authType }, "文本创建成功");
   });
 
   router.get("/api/pastes", usePolicy("pastes.manage"), async (c) => {
@@ -71,7 +78,7 @@ export const registerPastesProtectedRoutes = (router) => {
       const { limit, page, offset } = getPagination(c, { limit: 10, page: 1 });
       const search = c.req.query("search");
       const created_by = c.req.query("created_by");
-      const result = await getAllPastes(db, page, limit, created_by, search, offset);
+      const result = await getAllPastes(db, page, limit, created_by, search, offset, useRepositories(c), getEncryptionSecret(c));
 
       const results = Array.isArray(result.results) ? result.results : [];
       return jsonOk(
@@ -87,7 +94,7 @@ export const registerPastesProtectedRoutes = (router) => {
     // API Key 用户：只返回当前密钥创建的文本列表，并附带 key_info
     const { limit, offset } = getPagination(c, { limit: 30 });
     const search = c.req.query("search");
-    const result = await getUserPastes(db, userId, limit, offset, search);
+    const result = await getUserPastes(db, userId, limit, offset, search, useRepositories(c), getEncryptionSecret(c));
 
     const results = Array.isArray(result.results) ? result.results : [];
 
@@ -110,7 +117,7 @@ export const registerPastesProtectedRoutes = (router) => {
     let result;
 
     if (userType === UserType.ADMIN) {
-      result = await getPasteById(db, id);
+      result = await getPasteById(db, id, useRepositories(c), getEncryptionSecret(c));
     } else {
       const repositoryFactory = useRepositories(c);
       const pasteRepository = repositoryFactory.getPasteRepository();
@@ -131,9 +138,12 @@ export const registerPastesProtectedRoutes = (router) => {
         plainPassword = await pasteRepository.findPasswordByPasteId(paste.id);
       }
 
+      const { password: _passwordHash, ...pasteWithoutHash } = paste;
+      const rawAccess = await buildPasteRawAccess(paste, getEncryptionSecret(c));
       result = {
-        ...paste,
+        ...pasteWithoutHash,
         plain_password: plainPassword,
+        ...rawAccess,
       };
     }
 

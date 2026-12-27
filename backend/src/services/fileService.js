@@ -13,6 +13,7 @@ import { ensureRepositoryFactory } from "../utils/repositories.js";
 import { ObjectStore } from "../storage/object/ObjectStore.js";
 import { LinkService } from "../storage/link/LinkService.js";
 import { resolvePreviewSelection } from "./documentPreviewService.js";
+import { mintShareAccessToken, appendShareAccessToken } from "./shareAccessTokenService.js";
 
 export class FileService {
   /**
@@ -47,9 +48,10 @@ export class FileService {
       }
     }
 
-    // 检查文件访问次数是否超过限制
+    // 检查文件访问次数是否达到限制（与文本分享口径一致：views >= max_views 即不可再访问；
+    // 最后一次交付时 views 恰好增至 max_views，仍正常交付，下一次访问才拦截并清理）
     if (file.max_views !== null && file.max_views > 0) {
-      if (file.views > file.max_views) {
+      if (file.views >= file.max_views) {
         return { accessible: false, reason: "expired" };
       }
     }
@@ -101,11 +103,16 @@ export class FileService {
     // 重新获取文件信息，包括更新后的views计数
     const updatedFile = await this.fileRepository.findBySlugWithStorageConfig(slug);
 
-    // 检查是否达到最大查看次数限制
-    const accessResult = this.validateFileAccess(updatedFile);
+    // 本次递增后：views > max_views 表示已超出可交付次数；
+    // views == max_views 是最后一次正常访问，仍应交付（下一次访问由 validateFileAccess 拦截）
+    const overLimit =
+      updatedFile.max_views !== null && updatedFile.max_views > 0 && updatedFile.views > updatedFile.max_views;
+    const timeExpired = updatedFile.expires_at ? new Date() > new Date(updatedFile.expires_at) : false;
 
     return {
-      isExpired: !accessResult.accessible,
+      isExpired: overLimit || timeExpired,
+      isLastView:
+        updatedFile.max_views !== null && updatedFile.max_views > 0 && updatedFile.views >= updatedFile.max_views,
       file: updatedFile,
     };
   }
@@ -138,6 +145,60 @@ export class FileService {
 
     // 需要递增视图时复用 incrementAndCheckFileViews 的逻辑
     return await this.incrementAndCheckFileViews(slug);
+  }
+
+
+
+  /**
+   * 受限分享（设密码或 max_views）强制走同源 /api/s 入口：
+   * 存储直链/url_proxy 入口不经后端，既绕过密码校验也无法计数/执行 max_views。
+   * 无限制分享保持原直链决策（性能/外链语义不变），其访问统计见分享信息接口的直链计数。
+   */
+  _restrictedShareUrls(file, previewUrl, downloadUrl) {
+    const restricted = !!file?.password || (file?.max_views !== null && file?.max_views > 0);
+    if (!restricted || !file?.slug) return { previewUrl, downloadUrl, forcedProxy: false };
+    let origin = "";
+    for (const candidate of [previewUrl, downloadUrl]) {
+      if (candidate && /^https?:\/\//i.test(candidate)) {
+        try { origin = new URL(candidate).origin; } catch {}
+        if (origin) break;
+      }
+    }
+    return {
+      previewUrl: `${origin}/api/s/${file.slug}`,
+      downloadUrl: `${origin}/api/s/${file.slug}?down=true`,
+      forcedProxy: true,
+    };
+  }
+
+  /**
+   * 给同源分享直链附加短期签名令牌（替代旧的 ?password=明文 拼法）。
+   * - 仅当文件设了密码且当前响应已授权时签发；无密码文件不带令牌。
+   * - 仅附加到 /api/s、/api/share/content 这类同源交付路由；
+   *   存储/CDN 直链不附加（避免破坏其自身签名，见 appendShareAccessToken）。
+   * @returns {Promise<{previewUrl:string|null, downloadUrl:string|null, accessToken:string|null, accessTokenExpiresAt:string|null}>}
+   */
+  async _applyShareAccessToken(file, previewUrl, downloadUrl) {
+    const empty = { previewUrl, downloadUrl, accessToken: null, accessTokenExpiresAt: null };
+    if (!file?.password || !file?.slug || !this.encryptionSecret) return empty;
+    try {
+      const minted = await mintShareAccessToken({
+        kind: "file",
+        slug: file.slug,
+        passwordHash: file.password,
+        encryptionSecret: this.encryptionSecret,
+      });
+      if (!minted) return empty;
+      return {
+        previewUrl: appendShareAccessToken(previewUrl, minted.token),
+        downloadUrl: appendShareAccessToken(downloadUrl, minted.token),
+        accessToken: minted.token,
+        accessTokenExpiresAt: minted.expiresAt,
+      };
+    } catch (e) {
+      console.warn("签发分享访问令牌失败（直链将需走分享页密码验证）:", e?.message || e);
+      return empty;
+    }
   }
 
   /**
@@ -197,6 +258,25 @@ export class FileService {
       downloadUrl = null;
     }
 
+    // 受限分享强制同源入口（密码/max_views 必须经后端校验与计数）
+    if (!requiresPassword) {
+      const restricted = this._restrictedShareUrls(file, previewUrl, downloadUrl);
+      previewUrl = restricted.previewUrl;
+      downloadUrl = restricted.downloadUrl;
+      if (restricted.forcedProxy) linkType = "proxy";
+    }
+
+    // 已授权（无密码，或密码已验证通过）：同源直链带短期签名令牌，不再带明文密码
+    let accessToken = null;
+    let accessTokenExpiresAt = null;
+    if (!requiresPassword) {
+      const applied = await this._applyShareAccessToken(file, previewUrl, downloadUrl);
+      previewUrl = applied.previewUrl;
+      downloadUrl = applied.downloadUrl;
+      accessToken = applied.accessToken;
+      accessTokenExpiresAt = applied.accessTokenExpiresAt;
+    }
+
     // 基于文件信息和 Link JSON 生成预览选择结果（preview_providers 驱动）
     const previewSelection = await resolvePreviewSelection(
       {
@@ -228,6 +308,8 @@ export class FileService {
       expires_at: file.expires_at,
       previewUrl,
       downloadUrl,
+      accessToken,
+      accessTokenExpiresAt,
       linkType,
       use_proxy: useProxyFlag,
       created_by: file.created_by || null,
@@ -572,6 +654,18 @@ export class FileService {
       }
     }
 
+    // 受限分享强制同源入口（密码/max_views 必须经后端校验与计数）
+    const restrictedUrls = this._restrictedShareUrls(file, previewUrl, downloadUrl);
+    previewUrl = restrictedUrls.previewUrl;
+    downloadUrl = restrictedUrls.downloadUrl;
+    if (restrictedUrls.forcedProxy) linkType = "proxy";
+
+    // 管理/所有者详情已授权：同源直链带短期签名令牌，前端复制/打开不再拼明文密码
+    // （须在 previewSelection 之前附加，Office 等第三方预览入口也要带令牌）
+    const appliedToken = await this._applyShareAccessToken(file, previewUrl, downloadUrl);
+    previewUrl = appliedToken.previewUrl;
+    downloadUrl = appliedToken.downloadUrl;
+
     const previewSelection = await resolvePreviewSelection(
       {
         type: fileType,
@@ -590,6 +684,8 @@ export class FileService {
 
     result.previewUrl = previewUrl;
     result.downloadUrl = downloadUrl;
+    result.accessToken = appliedToken.accessToken;
+    result.accessTokenExpiresAt = appliedToken.accessTokenExpiresAt;
     result.linkType = linkType;
     result.previewSelection = previewSelection;
 
@@ -820,6 +916,18 @@ export class FileService {
       }
     }
 
+    // 受限分享强制同源入口（密码/max_views 必须经后端校验与计数）
+    const restrictedUrls = this._restrictedShareUrls(file, previewUrl, downloadUrl);
+    previewUrl = restrictedUrls.previewUrl;
+    downloadUrl = restrictedUrls.downloadUrl;
+    if (restrictedUrls.forcedProxy) linkType = "proxy";
+
+    // 管理/所有者详情已授权：同源直链带短期签名令牌，前端复制/打开不再拼明文密码
+    // （须在 previewSelection 之前附加，Office 等第三方预览入口也要带令牌）
+    const appliedToken = await this._applyShareAccessToken(file, previewUrl, downloadUrl);
+    previewUrl = appliedToken.previewUrl;
+    downloadUrl = appliedToken.downloadUrl;
+
     const previewSelection = await resolvePreviewSelection(
       {
         type: fileType,
@@ -838,6 +946,8 @@ export class FileService {
 
     result.previewUrl = previewUrl;
     result.downloadUrl = downloadUrl;
+    result.accessToken = appliedToken.accessToken;
+    result.accessTokenExpiresAt = appliedToken.accessTokenExpiresAt;
     result.linkType = linkType;
     result.previewSelection = previewSelection;
 
@@ -890,7 +1000,7 @@ export async function getAdminFileList(db, options = {}) {
 }
 
 export async function getAdminFileDetail(db, fileId, encryptionSecret, request = null, options = {}) {
-  const fileService = new FileService(db);
+  const fileService = new FileService(db, encryptionSecret);
   return await fileService.getAdminFileDetail(fileId, encryptionSecret, request, options);
 }
 
@@ -901,7 +1011,7 @@ export async function getUserFileList(db, apiKeyId, options = {}) {
 }
 
 export async function getUserFileDetail(db, fileId, apiKeyId, encryptionSecret, request = null, options = {}) {
-  const fileService = new FileService(db);
+  const fileService = new FileService(db, encryptionSecret);
   return await fileService.getUserFileDetail(fileId, apiKeyId, encryptionSecret, request, options);
 }
 

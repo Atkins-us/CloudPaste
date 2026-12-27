@@ -35,6 +35,10 @@ export class StorageConfigRepository extends BaseRepository {
           ...(projected && typeof projected === "object" ? projected : {}),
           ...row,
         };
+        // is_default/is_public 恒定返回并归一化为 0/1：
+        // 旧数据可能为 null/字符串，前端默认徽标与排序依赖该字段，不能缺失或类型漂移
+        merged.is_default = row.is_default === 1 || row.is_default === true || row.is_default === "1" ? 1 : 0;
+        merged.is_public = row.is_public === 1 || row.is_public === true || row.is_public === "1" ? 1 : 0;
 
         // 保留原始 config_json 对象（非枚举属性，避免对外暴露）
         Object.defineProperty(merged, "__config_json__", {
@@ -50,6 +54,8 @@ export class StorageConfigRepository extends BaseRepository {
       console.error("Failed to inflate storage config:", error);
     }
     const { config_json, ...rest } = row;
+    rest.is_default = row.is_default === 1 || row.is_default === true || row.is_default === "1" ? 1 : 0;
+    rest.is_public = row.is_public === 1 || row.is_public === true || row.is_public === "1" ? 1 : 0;
     return rest;
   }
 

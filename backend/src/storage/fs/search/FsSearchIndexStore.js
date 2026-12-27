@@ -40,6 +40,47 @@ function buildTrigramMatchQuery(raw) {
   return `"${escaped}"`;
 }
 
+
+/**
+ * 索引健康口径（唯一定义，索引管理页与仪表盘共用，避免两处数字对不上）：
+ * - 分母：启用中的挂载点总数（mounts，is_active=1）
+ * - 健康度：status=ready 的挂载占比
+ * - indexed*Count：fs_search_index_entries 中的索引条目数（文件/目录），
+ *   与“存储用量来源为 fs_index 的存储配置数”是不同口径，不可直接比较。
+ */
+export const FS_INDEX_SCOPE_NOTE =
+  "索引健康度按启用挂载点统计（ready 挂载/启用挂载）；indexedFileCount 为索引条目中的文件数。" +
+  "仪表盘存储用量里的 fs_index 计数是“用量来源为文件索引的存储配置数”，与挂载数/索引条目数口径不同。";
+
+export function buildFsIndexSummary(items) {
+  const list = Array.isArray(items) ? items : [];
+  const totalMounts = list.length;
+  const readyMounts = list.filter((i) => i?.status === "ready").length;
+  const indexingMounts = list.filter((i) => i?.status === "indexing").length;
+  const errorMounts = list.filter((i) => i?.status === "error").length;
+  const notReadyMounts = list.filter((i) => !i?.status || i.status === "not_ready").length;
+  const pendingMounts = totalMounts - readyMounts;
+  const dirtyCount = list.reduce((sum, i) => sum + (Number(i?.dirtyCount) || 0), 0);
+  const indexedEntryCount = list.reduce((sum, i) => sum + (Number(i?.indexedEntryCount) || 0), 0);
+  const indexedFileCount = list.reduce((sum, i) => sum + (Number(i?.indexedFileCount) || 0), 0);
+  const indexedDirCount = list.reduce((sum, i) => sum + (Number(i?.indexedDirCount) || 0), 0);
+  return {
+    scope: "active_mounts",
+    scopeNote: FS_INDEX_SCOPE_NOTE,
+    totalMounts,
+    readyMounts,
+    indexingMounts,
+    errorMounts,
+    notReadyMounts,
+    pendingMounts,
+    healthPercent: totalMounts > 0 ? Math.round((readyMounts / totalMounts) * 100) : 0,
+    dirtyCount,
+    indexedEntryCount,
+    indexedFileCount,
+    indexedDirCount,
+  };
+}
+
 export class FsSearchIndexStore {
   /**
    * @param {any} db D1Database / SQLiteAdapter
@@ -139,6 +180,41 @@ export class FsSearchIndexStore {
       .all();
     const rows = Array.isArray(resp?.results) ? resp.results : [];
     return new Map(rows.map((r) => [String(r?.mount_id || ""), Number(r?.dirty_count || 0)]));
+  }
+
+  /**
+   * 读取索引条目计数（按挂载点聚合：总数/文件数/目录数）
+   * @param {string[]} mountIds
+   * @returns {Promise<Map<string, {entryCount:number, fileCount:number, dirCount:number}>>}
+   */
+  async getEntryCounts(mountIds) {
+    const ids = Array.isArray(mountIds) ? mountIds.filter(Boolean) : [];
+    if (ids.length === 0) return new Map();
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const resp = await this.db
+      .prepare(
+        `SELECT mount_id,
+                COUNT(1) AS entry_count,
+                COALESCE(SUM(CASE WHEN is_dir = 0 THEN 1 ELSE 0 END), 0) AS file_count,
+                COALESCE(SUM(CASE WHEN is_dir = 1 THEN 1 ELSE 0 END), 0) AS dir_count
+         FROM ${DbTables.FS_SEARCH_INDEX_ENTRIES}
+         WHERE mount_id IN (${placeholders})
+         GROUP BY mount_id`,
+      )
+      .bind(...ids)
+      .all();
+    const rows = Array.isArray(resp?.results) ? resp.results : [];
+    return new Map(
+      rows.map((r) => [
+        String(r?.mount_id || ""),
+        {
+          entryCount: Number(r?.entry_count || 0),
+          fileCount: Number(r?.file_count || 0),
+          dirCount: Number(r?.dir_count || 0),
+        },
+      ]),
+    );
   }
 
   /**

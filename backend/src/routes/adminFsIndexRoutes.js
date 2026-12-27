@@ -8,7 +8,7 @@ import { getEncryptionSecret } from "../utils/environmentUtils.js";
 import { MountManager } from "../storage/managers/MountManager.js";
 import { FileSystem } from "../storage/fs/FileSystem.js";
 import { ensureRepositoryFactory } from "../utils/repositories.js";
-import { FsSearchIndexStore } from "../storage/fs/search/FsSearchIndexStore.js";
+import { FsSearchIndexStore, buildFsIndexSummary } from "../storage/fs/search/FsSearchIndexStore.js";
 
 /**
  * 管理员 - FS 搜索索引管理路由
@@ -32,6 +32,8 @@ adminFsIndexRoutes.get("/api/admin/fs/index/status", requireAdmin, async (c) => 
 
   // dirty 统计（用于判断是否需要 apply-dirty）
   const dirtyCountMap = await store.getDirtyCounts(mountIds);
+  // 索引条目计数（与仪表盘 fsIndexSummary 同口径）
+  const entryCountMap = await store.getEntryCounts(mountIds).catch(() => new Map());
   const DIRTY_REBUILD_THRESHOLD = 5000;
 
   const encryptionSecret = getEncryptionSecret(c);
@@ -89,6 +91,9 @@ adminFsIndexRoutes.get("/api/admin/fs/index/status", requireAdmin, async (c) => 
       updatedAtMs: row?.updated_at_ms ?? null,
       lastError: row?.last_error ?? null,
       dirtyCount,
+      indexedEntryCount: entryCountMap.get(id)?.entryCount ?? 0,
+      indexedFileCount: entryCountMap.get(id)?.fileCount ?? 0,
+      indexedDirCount: entryCountMap.get(id)?.dirCount ?? 0,
       recommendedAction,
       recommendedReason,
     };
@@ -98,6 +103,8 @@ adminFsIndexRoutes.get("/api/admin/fs/index/status", requireAdmin, async (c) => 
     c,
     {
       items,
+      // 与仪表盘 stats.fsIndexSummary 完全同口径（见 buildFsIndexSummary）
+      summary: buildFsIndexSummary(items),
       runningJobs,
       hints: {
         minQueryLength: 3,

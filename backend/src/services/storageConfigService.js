@@ -188,6 +188,22 @@ async function encryptSecretsInConfigJson(storageType, configJson, encryptionSec
 import { encryptValue, buildSecretView } from "../utils/crypto.js";
 import { generateStorageConfigId } from "../utils/common.js";
 
+
+/**
+ * 存储配置对外视图增强：恒定带 is_default(0/1) + isDefault(boolean 别名)，
+ * 前端默认徽标/排序/默认选择统一读 is_default，新代码可读 isDefault。
+ */
+function enhanceStorageConfigView(cfg) {
+  if (!cfg || typeof cfg !== "object") return cfg;
+  const isDefault = cfg.is_default === 1 || cfg.is_default === true || cfg.is_default === "1";
+  return {
+    ...cfg,
+    is_default: isDefault ? 1 : 0,
+    isDefault,
+    webdav_supported_policies: computeWebDavSupportedPolicies(cfg),
+  };
+}
+
 // 列表/查询
 export async function getStorageConfigsByAdmin(db, adminId, options = {}, repositoryFactory = null) {
   const factory = ensureRepositoryFactory(db, repositoryFactory);
@@ -195,19 +211,11 @@ export async function getStorageConfigsByAdmin(db, adminId, options = {}, reposi
   if (options.page !== undefined || options.limit !== undefined) {
     const result = await repo.findByAdminWithPagination(adminId, options);
     const configs = Array.isArray(result.configs) ? result.configs : [];
-    const enhanced = configs.map((cfg) => ({
-      ...cfg,
-      webdav_supported_policies: computeWebDavSupportedPolicies(cfg),
-    }));
+    const enhanced = configs.map(enhanceStorageConfigView);
     return { ...result, configs: enhanced, total: result.total ?? enhanced.length };
   }
   const configs = await repo.findByAdmin(adminId);
-  const enhanced = Array.isArray(configs)
-    ? configs.map((cfg) => ({
-        ...cfg,
-        webdav_supported_policies: computeWebDavSupportedPolicies(cfg),
-      }))
-    : [];
+  const enhanced = Array.isArray(configs) ? configs.map(enhanceStorageConfigView) : [];
   return { configs: enhanced, total: enhanced.length };
 }
 
@@ -215,12 +223,7 @@ export async function getPublicStorageConfigs(db, repositoryFactory = null) {
   const factory = ensureRepositoryFactory(db, repositoryFactory);
   const repo = factory.getStorageConfigRepository();
   const configs = await repo.findPublic();
-  return Array.isArray(configs)
-    ? configs.map((cfg) => ({
-        ...cfg,
-        webdav_supported_policies: computeWebDavSupportedPolicies(cfg),
-      }))
-    : configs;
+  return Array.isArray(configs) ? configs.map(enhanceStorageConfigView) : configs;
 }
 
 export async function getStorageConfigByIdForAdmin(db, id, adminId, repositoryFactory = null) {
@@ -228,7 +231,7 @@ export async function getStorageConfigByIdForAdmin(db, id, adminId, repositoryFa
   const repo = factory.getStorageConfigRepository();
   const cfg = await repo.findByIdAndAdmin(id, adminId);
   if (!cfg) throw new NotFoundError("存储配置不存在");
-  return cfg;
+  return enhanceStorageConfigView(cfg);
 }
 
 export async function getPublicStorageConfigById(db, id, repositoryFactory = null) {
@@ -236,7 +239,7 @@ export async function getPublicStorageConfigById(db, id, repositoryFactory = nul
   const repo = factory.getStorageConfigRepository();
   const cfg = await repo.findPublicById(id);
   if (!cfg) throw new NotFoundError("存储配置不存在");
-  return cfg;
+  return enhanceStorageConfigView(cfg);
 }
 
 /**
@@ -250,7 +253,7 @@ export async function getStorageConfigByIdForAdminReveal(db, id, adminId, encryp
   if (!cfg) throw new NotFoundError("存储配置不存在");
   // 仅构建展示，不改变存量
   const view = await buildSecretView(cfg, encryptionSecret, { mode });
-  return view;
+  return enhanceStorageConfigView(view);
 }
 
 // CRUD（使用 config_json 存储驱动私有配置）
@@ -362,7 +365,7 @@ export async function createStorageConfig(db, configData, adminId, encryptionSec
   if (createData.is_default === 1) {
     await repo.setAsDefault(id, adminId);
   }
-  return await repo.findByIdAndAdmin(id, adminId);
+  return enhanceStorageConfigView(await repo.findByIdAndAdmin(id, adminId));
 }
 
 export async function updateStorageConfig(db, id, updateData, adminId, encryptionSecret, repositoryFactory = null) {
@@ -518,6 +521,8 @@ export async function setDefaultStorageConfig(db, id, adminId, repositoryFactory
   const exists = await repo.findByIdAndAdmin(id, adminId);
   if (!exists) throw new NotFoundError("存储配置不存在");
   await repo.setAsDefault(id, adminId);
+  // 返回更新后的配置（含 is_default=1/isDefault=true），前端可直接刷新默认徽标
+  return enhanceStorageConfigView(await repo.findByIdAndAdmin(id, adminId));
 }
 
 // 驱动侧连接测试（优先）

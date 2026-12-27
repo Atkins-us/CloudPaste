@@ -117,9 +117,26 @@ export async function getStorageUsageReport(db, adminId, encryptionSecret, repos
     });
   }
 
+  // 用量来源计数口径：按“存储配置”计数（每个配置一个来源），
+  // 其中 fs_index 表示该配置的用量由文件索引条目聚合估算；
+  // 它与索引健康接口的挂载数/健康度/索引条目数不是同一口径，不可直接比较。
+  const bySource = {};
+  for (const storage of storages) {
+    const source = storage.computedUsage?.source || "unknown";
+    bySource[source] = (bySource[source] || 0) + 1;
+  }
+
   return {
     version: "storage_usage_report_v2",
     storages,
+    usageSourceSummary: {
+      scope: "storage_configs",
+      scopeNote:
+        "按存储配置计数：fs_index 为用量来源是文件索引的配置数；" +
+        "索引健康度/挂载数/索引条目数见索引状态接口 summary 或仪表盘 fsIndexSummary，两者口径不同。",
+      totalStorageConfigs: storages.length,
+      bySource,
+    },
     generatedAt: new Date().toISOString(),
   };
 }

@@ -29,19 +29,23 @@ export function getPaste(slug, password = null) {
 
 /**
  * 获取文本分享的原始内容链接
+ * 明文密码永不进入 URL：只接受后端签发的短期令牌（access_token），
+ * 或后端直接下发的 rawUrl。旧调用方若仍传明文密码字符串，将被忽略，
+ * 返回不带凭据的链接（打开时会得到友好提示并引导回分享页）。
  * @param {string} slug - 文本分享链接后缀
- * @param {string} [password] - 访问密码（如果需要）
+ * @param {string|{accessToken?:string, rawUrl?:string}} [options] 令牌字符串或 {accessToken/rawUrl}
  * @returns {string} 原始文本链接
  */
-export function getRawPasteUrl(slug, password = null) {
-  // 使用API_BASE_URL常量，不使用API_PREFIX前缀
-  const baseUrl = `${API_BASE_URL}/api/raw/${slug}`;
-
-  // 如果提供了密码，添加到URL参数中
-  if (password) {
-    return `${baseUrl}?password=${encodeURIComponent(password)}`;
+export function getRawPasteUrl(slug, options = null) {
+  if (options && typeof options === "object" && options.rawUrl) {
+    return options.rawUrl;
   }
-
+  const baseUrl = `${API_BASE_URL}/api/raw/${slug}`;
+  const token =
+    typeof options === "string" ? options : options?.accessToken || options?.access_token || null;
+  if (token && /^v1\.\d+\.[A-Za-z0-9_-]+$/.test(token)) {
+    return `${baseUrl}?access_token=${encodeURIComponent(token)}`;
+  }
   return baseUrl;
 }
 

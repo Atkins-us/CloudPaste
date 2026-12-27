@@ -4,7 +4,7 @@
  */
 
 import { ensureRepositoryFactory } from "../utils/repositories.js";
-import { verifyPassword } from "../utils/crypto.js";
+import { authorizeShareAccess, shareAccessErrorResponse } from "./shareAccessTokenService.js";
 import { getEffectiveMimeType, getContentTypeAndDisposition } from "../utils/fileUtils.js";
 import { getFileBySlug, isFileAccessible } from "./fileService.js";
 import { ObjectStore } from "../storage/object/ObjectStore.js";
@@ -73,66 +73,79 @@ export class FileViewService {
   async handleFileDownload(slug, request, forceDownload = false, options = {}) {
     try {
       // 查询文件详情
-      const file = await getFileBySlug(this.db, slug, this.encryptionSecret);
-
-      // 检查文件是否存在
-      if (!file) {
-        return new Response("文件不存在", { status: 404 });
+      let file;
+      try {
+        file = await getFileBySlug(this.db, slug, this.encryptionSecret);
+      } catch (e) {
+        if (e?.status === 404) {
+          return shareAccessErrorResponse(request, {
+            status: 404,
+            code: "SHARE_NOT_FOUND",
+            title: "文件不存在",
+            message: "这个分享不存在或已被删除，请确认链接是否完整。",
+            slug,
+            kind: "file",
+          });
+        }
+        throw e;
       }
 
-      // 检查文件是否受密码保护
-      if (file.password) {
-        // 如果有密码，检查URL中是否包含密码参数
-        const url = new URL(request.url);
-        const passwordParam = url.searchParams.get("password");
-
-        if (!passwordParam) {
-          return new Response("需要密码访问此文件", { status: 401 });
-        }
-
-        // 验证密码
-        const passwordValid = await verifyPassword(passwordParam, file.password);
-        if (!passwordValid) {
-          return new Response("密码错误", { status: 401 });
-        }
+      // 密码保护：短期签名令牌（access_token）优先，旧 ?password= 链接兼容
+      const auth = await authorizeShareAccess({
+        kind: "file",
+        slug,
+        passwordHash: file.password,
+        encryptionSecret: this.encryptionSecret,
+        request,
+      });
+      if (!auth.ok) {
+        return shareAccessErrorResponse(request, { ...auth, slug, kind: "file" });
       }
 
-      // 检查文件是否可访问
+      // 检查文件是否可访问（过期时间 / 最大访问次数）
       const accessCheck = await isFileAccessible(this.db, file, this.encryptionSecret);
       if (!accessCheck.accessible) {
         if (accessCheck.reason === "expired") {
-          return new Response("文件已过期", { status: 410 });
+          // 已达上限/已过期：清理分享记录后给友好提示
+          await this.checkAndDeleteExpiredFile(file).catch((e) =>
+            console.warn("清理过期分享失败（将继续返回过期提示）:", e?.message || e),
+          );
+          const reachedMaxViews =
+            file.max_views !== null && file.max_views > 0 && file.views >= file.max_views;
+          return shareAccessErrorResponse(request, {
+            status: 410,
+            code: "SHARE_EXPIRED",
+            title: reachedMaxViews ? "已达到最大查看次数" : "文件已过期",
+            message: reachedMaxViews
+              ? "这个分享已达到最大查看次数，链接已失效。如需继续访问，请联系分享者重新分享。"
+              : "这个分享已过期，链接已失效。如需继续访问，请联系分享者重新分享。",
+            slug,
+            kind: "file",
+          });
         }
-        return new Response("文件不可访问", { status: 403 });
-      }
-
-      // 文件预览和下载端点默认不增加访问计数
-      let result = { isExpired: false, file };
-
-      // 如果文件已到达最大访问次数限制
-      if (result.isExpired) {
-        console.log(`文件(${file.id})已达到最大查看次数，准备删除...`);
-        try {
-          // 使用 FileRepository 再次检查文件是否被成功删除
-          const fileRepository = this.repositoryFactory.getFileRepository();
-
-          const fileStillExists = await fileRepository.findById(file.id);
-          if (fileStillExists) {
-            console.log(`文件(${file.id})仍然存在，再次尝试删除...`);
-            await this.checkAndDeleteExpiredFile(result.file);
-          }
-        } catch (error) {
-          console.error(`尝试再次删除文件(${file.id})时出错:`, error);
-        }
-        return new Response("文件已达到最大查看次数", { status: 410 });
+        return shareAccessErrorResponse(request, {
+          status: 403,
+          code: "SHARE_NOT_ACCESSIBLE",
+          title: "文件不可访问",
+          message: "这个分享当前不可访问，请稍后再试或联系分享者。",
+          slug,
+          kind: "file",
+        });
       }
 
       // 检查文件存储信息
-      if (!result.file.storage_config_id || !result.file.storage_path || !result.file.storage_type) {
-        return new Response("文件存储信息不完整", { status: 404 });
+      if (!file.storage_config_id || !file.storage_path || !file.storage_type) {
+        return shareAccessErrorResponse(request, {
+          status: 404,
+          code: "SHARE_STORAGE_INCOMPLETE",
+          title: "文件不可用",
+          message: "这个分享的文件数据不完整，暂时无法预览或下载，请联系分享者。",
+          slug,
+          kind: "file",
+        });
       }
 
-      const fileRecord = result.file;
+      const fileRecord = file;
       const useProxyFlag = fileRecord.use_proxy ?? 0;
       const forceProxy = options && options.forceProxy === true;
 
@@ -203,48 +216,63 @@ export class FileViewService {
         return response;
       };
 
-      // forceProxy=true 时，强制只走本地代理（share 的 /api/s 与 /api/share/content）
-      if (forceProxy) {
-        return await proxyDownload();
+      let response;
+      if (forceProxy || (isInline && isTextLike) || useProxyFlag === 1) {
+        // forceProxy：share 的 /api/s 与 /api/share/content 永远同源代理
+        // 文本类 inline 预览 / use_proxy=1：同样走本地代理
+        response = await proxyDownload();
+      } else {
+        // use_proxy != 1 时，优先尝试直链：S3 custom_host 优先，其次驱动 DirectLink 能力（例如预签名 URL）
+        let directUrl = null;
+        try {
+          const objectStore = new ObjectStore(this.db, this.encryptionSecret, this.repositoryFactory);
+          const links = await objectStore.generateLinksByStoragePath(fileRecord.storage_config_id, fileRecord.storage_path, {
+            forceDownload,
+          });
+          directUrl = links?.download?.url || links?.preview?.url || null;
+        } catch (e) {
+          console.error("生成存储直链失败:", e);
+        }
+
+        if (directUrl) {
+          const redirectHeaders = new Headers();
+          redirectHeaders.set("Location", directUrl);
+          response = new Response(null, { status: 302, headers: redirectHeaders });
+        } else {
+          // 直链不可用时回退为本地代理访问，避免 501，保证“反代访问”场景下始终可用
+          response = await proxyDownload();
+        }
       }
 
-      // 文本类 inline 预览，无论 use_proxy 配置如何，都优先走本地代理访问
-      if (isInline && isTextLike) {
-        return await proxyDownload();
+      // 访问计数：预览与下载各计一次（内容交付成功才计）。
+      // - 分享页信息/密码验证接口不再计数，避免“打开分享页+预览+下载”一次访问计 3 次；
+      // - Range 续传（start>0 或后缀范围）与 HEAD 不重复计数，视频分段拉取只计首段；
+      // - 计数后 views 恰好达到 max_views 时本次仍正常交付，下一次访问才拦截并清理。
+      const rangeHeader = request.headers.get("Range") || "";
+      const rangeMatch = /^bytes=(\d*)-/.exec(rangeHeader.trim());
+      const isRangeContinuation = !!rangeMatch && rangeMatch[1] !== "0";
+      const countable =
+        request.method !== "HEAD" && !isRangeContinuation && response.status >= 200 && response.status < 400;
+      if (countable) {
+        try {
+          const fileRepository = this.repositoryFactory.getFileRepository();
+          await fileRepository.incrementViews(fileRecord.id);
+        } catch (e) {
+          console.warn("文件访问计数失败（不影响本次交付）:", e?.message || e);
+        }
       }
 
-      // use_proxy = 1 时，走本地代理访问
-      if (useProxyFlag === 1) {
-        return await proxyDownload();
-      }
-
-      // use_proxy != 1 时，优先尝试直链：S3 custom_host 优先，其次驱动 DirectLink 能力（例如预签名 URL）
-      let directUrl = null;
-      try {
-        const objectStore = new ObjectStore(this.db, this.encryptionSecret, this.repositoryFactory);
-        const links = await objectStore.generateLinksByStoragePath(fileRecord.storage_config_id, fileRecord.storage_path, {
-          forceDownload,
-        });
-        directUrl = links?.download?.url || links?.preview?.url || null;
-      } catch (e) {
-        console.error("生成存储直链失败:", e);
-      }
-
-      if (directUrl) {
-        const redirectHeaders = new Headers();
-        redirectHeaders.set("Location", directUrl);
-
-        return new Response(null, {
-          status: 302,
-          headers: redirectHeaders,
-        });
-      }
-
-      // 直链不可用时回退为本地代理访问，避免 501，保证“反代访问”场景下始终可用
-      return await proxyDownload();
+      return response;
     } catch (error) {
       console.error("代理文件下载出错:", error);
-      return new Response("获取文件失败: " + error.message, { status: 500 });
+      return shareAccessErrorResponse(request, {
+        status: 500,
+        code: "SHARE_DELIVERY_FAILED",
+        title: "获取文件失败",
+        message: "服务器处理这个分享时出错，请稍后再试。",
+        slug,
+        kind: "file",
+      });
     }
   }
 }

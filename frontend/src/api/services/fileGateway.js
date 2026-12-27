@@ -1,5 +1,4 @@
 import * as fileService from "./fileService.js";
-import { getFilePassword } from "@/utils/filePasswordUtils.js";
 
 function normalizeListResponse(response, limit, offset) {
   const payload = response?.data ?? response?.files ?? response;
@@ -19,7 +18,7 @@ function normalizeListResponse(response, limit, offset) {
 /**
  * 检查URL是否为文件分享代理URL
  * @param {string} url - 要检查的URL
- * @returns {{ isFileShare: boolean, type?: "preview"|"download", slug?: string, password?: string|null, mode?: "inline"|"attachment" }}
+ * @returns {{ isFileShare: boolean, type?: "preview"|"download", slug?: string, password?: string|null, accessToken?: string|null, mode?: "inline"|"attachment" }}
  */
 function parseFileShareUrl(url) {
   if (!url) return { isFileShare: false };
@@ -31,11 +30,13 @@ function parseFileShareUrl(url) {
     const slug = contentMatch[1];
     const urlObj = new URL(url, window.location.origin);
     const password = urlObj.searchParams.get("password");
+    const accessToken = urlObj.searchParams.get("access_token");
     return {
       isFileShare: true,
       type: "preview",
       slug,
       password,
+      accessToken,
       mode: "inline",
     };
   }
@@ -47,6 +48,7 @@ function parseFileShareUrl(url) {
     const slug = legacyMatch[1];
     const urlObj = new URL(url, window.location.origin);
     const password = urlObj.searchParams.get("password");
+    const accessToken = urlObj.searchParams.get("access_token");
     const down = urlObj.searchParams.get("down");
     const mode = urlObj.searchParams.get("mode") || "inline";
     const isDownload =
@@ -59,6 +61,7 @@ function parseFileShareUrl(url) {
       type: isDownload ? "download" : "preview",
       slug,
       password,
+      accessToken,
       mode: isDownload ? "attachment" : "inline",
     };
   }
@@ -66,24 +69,42 @@ function parseFileShareUrl(url) {
   return { isFileShare: false };
 }
 
-function ensurePasswordInUrl(url, password, file) {
-  if (!url || !password) return url || "";
+const SHARE_ACCESS_TOKEN_RE = /^v1\.\d+\.[A-Za-z0-9_-]+$/;
 
-  // 仅对 share 同源路由（/api/share/content/:slug 或 /api/s/:slug）追加密码
+export function isShareAccessToken(value) {
+  return typeof value === "string" && SHARE_ACCESS_TOKEN_RE.test(value);
+}
+
+/**
+ * 给同源分享直链附加后端签发的短期令牌（access_token），并剥掉任何 password 参数。
+ * 明文分享密码永不进入 URL：新直链只带令牌，旧 ?password= 链接由后端兼容。
+ */
+function ensureAccessTokenInUrl(url, accessToken, file) {
+  if (!url) return url || "";
+
+  // 仅对 share 同源路由（/api/share/content/:slug 或 /api/s/:slug）处理，
   // 以及标记为 use_proxy 的文件，避免污染直链/CDN URL
   const shareInfo = parseFileShareUrl(url);
   const isProxy = shareInfo.isFileShare || file?.use_proxy;
-
   if (!isProxy) return url;
-  if (url.includes("password=")) return url;
 
-  const separator = url.includes("?") ? "&" : "?";
-  return `${url}${separator}password=${encodeURIComponent(password)}`;
+  try {
+    const isAbsolute = /^https?:\/\//i.test(url);
+    const parsed = new URL(url, window.location.origin);
+    parsed.searchParams.delete("password");
+    if (isShareAccessToken(accessToken) && !parsed.searchParams.get("access_token")) {
+      parsed.searchParams.set("access_token", accessToken);
+    }
+    return isAbsolute ? parsed.toString() : `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return url;
+  }
 }
 
-function resolvePassword(file, explicitPassword) {
-  if (explicitPassword !== undefined) return explicitPassword;
-  return getFilePassword({ file });
+function resolveAccessToken(file, options = {}) {
+  const candidate =
+    options.accessToken || options.token || file?.accessToken || file?.access_token || null;
+  return isShareAccessToken(candidate) ? candidate : null;
 }
 
 export async function listSharedFiles(limit = 50, offset = 0, options = {}) {
@@ -112,14 +133,13 @@ export async function getSharedFileBySlug(slug) {
 
 export function buildPreviewUrl(file, options = {}) {
   if (!file) return "";
-  const password = resolvePassword(file, options.password);
 
-  // 预览统一基于 Link JSON 的 previewUrl（已由后端决策为 inline 语义入口）
-  let url = file.previewUrl || "";
-
+  // 预览统一基于 Link JSON 的 previewUrl（已由后端决策为 inline 语义入口，
+  // 受密码保护时后端已附加 access_token；这里只透传/补齐令牌，不拼明文密码）
+  const url = file.previewUrl || "";
   if (!url) return "";
 
-  return ensurePasswordInUrl(url, password, file);
+  return ensureAccessTokenInUrl(url, resolveAccessToken(file, options), file);
 }
 
 /**
@@ -127,32 +147,25 @@ export function buildPreviewUrl(file, options = {}) {
  * - 语义：始终通过 share 内容路由 /api/share/content/:slug 访问（同源），避免直链 CORS
  * - 与 buildPreviewUrl 的区别：buildPreviewUrl 更偏向“外部预览入口”（新窗口/嵌入），这里专注于同源内容访问
  * @param {FileshareItem} file
- * @param {{ password?: string }} [options]
+ * @param {{ accessToken?: string }} [options] 后端签发的短期令牌（或放在 file.accessToken 上）
  * @returns {string}
  */
 export function buildContentUrl(file, options = {}) {
   if (!file || !file.slug) return "";
-  const password = resolvePassword(file, options.password);
 
-  // 文本/编码检测专用同源内容口
-  let url = `/api/share/content/${file.slug}`;
-
-  // 仅在文件分享场景或 use_proxy=1 时追加密码参数
-  url = ensurePasswordInUrl(url, password, file);
-
-  return url;
+  // 文本/编码检测专用同源内容口；带后端令牌，不带明文密码
+  const url = `/api/share/content/${file.slug}`;
+  return ensureAccessTokenInUrl(url, resolveAccessToken(file, options), file);
 }
 
 export function buildDownloadUrl(file, options = {}) {
   if (!file) return "";
-  const password = resolvePassword(file, options.password);
 
-  // 下载统一基于 Link JSON 的 downloadUrl
-  let url = file.downloadUrl || "";
-
+  // 下载统一基于 Link JSON 的 downloadUrl（后端已附加 access_token 时直接透传）
+  const url = file.downloadUrl || "";
   if (!url) return "";
 
-  return ensurePasswordInUrl(url, password, file);
+  return ensureAccessTokenInUrl(url, resolveAccessToken(file, options), file);
 }
 
 export async function getOfficePreviewUrl(file, options = {}) {
@@ -183,13 +196,22 @@ export function parseShareUrl(url) {
   return parseFileShareUrl(url);
 }
 
-export function addPasswordToUrl(url, password) {
-  if (!url || !password) return url;
+export function addAccessTokenToUrl(url, accessToken) {
+  if (!url) return url;
+  return ensureAccessTokenInUrl(url, isShareAccessToken(accessToken) ? accessToken : null, { use_proxy: 1 });
+}
 
-  if (url.includes("password=")) return url;
-
-  const separator = url.includes("?") ? "&" : "?";
-  return `${url}${separator}password=${encodeURIComponent(password)}`;
+/**
+ * @deprecated 明文密码不再进入 URL。若传入的是后端令牌则按 access_token 附加；
+ * 若传入明文密码则忽略（只剥掉 URL 中已有的 password 参数），避免密码进历史/日志。
+ */
+export function addPasswordToUrl(url, passwordOrToken) {
+  if (!url) return url;
+  return ensureAccessTokenInUrl(
+    url,
+    isShareAccessToken(passwordOrToken) ? passwordOrToken : null,
+    { use_proxy: 1 },
+  );
 }
 
 export function getFileErrorKey(statusCode) {

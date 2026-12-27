@@ -165,8 +165,8 @@ storageConfigRoutes.put("/api/storage/:id/set-default", requireAdmin, async (c) 
   const { userId: adminId } = resolvePrincipal(c, { allowedTypes: [UserType.ADMIN] });
   const { id } = c.req.param();
   const repositoryFactory = useRepositories(c);
-  await setDefaultStorageConfig(db, id, adminId, repositoryFactory);
-  return jsonOk(c, undefined, "默认存储配置设置成功");
+  const updated = await setDefaultStorageConfig(db, id, adminId, repositoryFactory);
+  return jsonOk(c, updated, "默认存储配置设置成功");
 });
 
 // 测试存储配置连接（管理员）

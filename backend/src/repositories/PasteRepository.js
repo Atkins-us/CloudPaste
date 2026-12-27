@@ -495,6 +495,7 @@ export class PasteRepository extends BaseRepository {
         content,
         remark,
         password IS NOT NULL as has_password,
+        password as password_hash_internal,
         expires_at,
         max_views,
         views as view_count,
@@ -548,6 +549,7 @@ export class PasteRepository extends BaseRepository {
     // 查询数据
     const querySql = `
       SELECT id, slug, title, content, remark, password IS NOT NULL as has_password,
+      password as password_hash_internal,
       expires_at, max_views, views, is_public, created_at, updated_at, created_by
       FROM ${DbTables.PASTES}
       ${whereClause}
