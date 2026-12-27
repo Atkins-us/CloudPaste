@@ -986,6 +986,7 @@ const jobColumnClasses = {
           </div>
         </div>
         
+        <p v-if="hourlyActivity.every((c) => c === 0)" class="text-xs mb-2" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">近 24 小时暂无执行记录；更早的执行记录不在此图范围内。</p>
         <!-- 时间轴标签 -->
         <div class="flex justify-between text-xs mb-2" :class="darkMode ? 'text-gray-500' : 'text-gray-400'">
           <span>00:00</span>

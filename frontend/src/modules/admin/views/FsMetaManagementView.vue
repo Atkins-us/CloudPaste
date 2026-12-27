@@ -78,6 +78,7 @@ onMounted(() => {
         <h2 class="text-lg sm:text-xl font-medium" :class="darkMode ? 'text-white' : 'text-gray-900'">
           {{ $t("admin.fsMeta.title") }}
         </h2>
+        <p class="text-sm mt-1" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">元信息用于给挂载路径附加访问密码、过期与可见性等规则；没有规则时此处为空属正常，需要时点新建添加。</p>
 
         <div class="flex items-center space-x-2">
           <!-- 创建按钮 -->

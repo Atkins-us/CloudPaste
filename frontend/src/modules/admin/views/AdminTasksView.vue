@@ -36,6 +36,7 @@
             colorClass="bg-gray-100 text-gray-600 dark:bg-gray-700/50 dark:text-gray-400"
           />
         </div>
+        <p v-if="stats.other > 0" class="mt-2 text-xs text-gray-500 dark:text-gray-400">另有 {{ stats.other }} 个任务为其他状态（如部分完成/已取消），已计入总数。</p>
       </div>
     </div>
 
@@ -501,9 +502,10 @@ watch(
 
 const stats = computed(() => {
   return {
-    active: tasks.value.filter(t => t.status === 'running').length,
+    active: tasks.value.filter(t => t.status === 'running' || t.status === 'pending').length,
     failed: tasks.value.filter(t => t.status === 'failed').length,
     completed: tasks.value.filter(t => t.status === 'completed').length,
+    other: tasks.value.filter(t => !['running','pending','failed','completed'].includes(t.status)).length,
     total: tasks.value.length
   }
 })

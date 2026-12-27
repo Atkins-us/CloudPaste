@@ -143,7 +143,7 @@ const handleChangePassword = async (event) => {
     <!-- 设置表单 -->
     <div class="space-y-6">
       <!-- API密钥用户信息显示 -->
-      <div v-if="isApiKeyUser" class="setting-group bg-white dark:bg-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700 max-w-2xl">
+      <div v-if="isApiKeyUser" class="setting-group bg-white dark:bg-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700 w-full max-w-5xl">
         <h2 class="text-lg font-medium mb-4 pb-2 border-b border-gray-200 dark:border-gray-700">{{ t("admin.account.apiKeyInfo.title") }}</h2>
         <div class="space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
@@ -167,7 +167,7 @@ const handleChangePassword = async (event) => {
       </div>
 
       <!-- 管理员信息修改设置组 -->
-      <div v-if="isAdmin" class="setting-group bg-white dark:bg-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700 max-w-2xl">
+      <div v-if="isAdmin" class="setting-group bg-white dark:bg-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700 w-full max-w-5xl">
         <h2 class="text-lg font-medium mb-4 pb-2 border-b border-gray-200 dark:border-gray-700">{{ t("admin.account.adminInfo.title") }}</h2>
         <div class="space-y-4">
           <p class="text-sm" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">{{ t("admin.account.adminInfo.description") }}</p>

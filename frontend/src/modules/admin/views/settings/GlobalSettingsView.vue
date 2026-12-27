@@ -156,7 +156,7 @@ const handleSaveSign = async () => {
     </div>
 
     <!-- 设置内容 - 垂直布局 -->
-    <div v-else class="space-y-6 max-w-2xl">
+    <div v-else class="space-y-6 w-full max-w-5xl">
 
       <!-- ==================== 卡片1：文件上传限制 ==================== -->
       <section

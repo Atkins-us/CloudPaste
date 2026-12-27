@@ -60,17 +60,20 @@ const displayRange = computed(() => {
 // 计算当前页码（适用于offset模式）
 const currentPage = computed(() => {
   if (props.mode === "offset") {
-    return Math.floor(props.pagination.offset / props.pagination.limit) + 1;
+    const limit = Number(props.pagination.limit) || 20;
+    return Math.floor((Number(props.pagination.offset) || 0) / limit) + 1;
   }
-  return props.pagination.page;
+  return Number(props.pagination.page) || 1;
 });
 
 // 计算总页数（适用于offset模式）
 const totalPages = computed(() => {
-  if (props.mode === "page") {
-    return props.pagination.totalPages;
+  const limit = Number(props.pagination.limit) || 20;
+  const total = Number(props.pagination.total) || 0;
+  if (props.mode === "page" && Number(props.pagination.totalPages) > 0) {
+    return Number(props.pagination.totalPages);
   }
-  return Math.ceil(props.pagination.total / props.pagination.limit);
+  return Math.max(1, Math.ceil(total / limit));
 });
 
 // 判断是否有下一页
