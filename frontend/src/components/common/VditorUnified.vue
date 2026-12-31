@@ -258,7 +258,12 @@ const exitFullscreen = () => {
 const handleEsc = () => {
   const container = document.getElementById(vditorId);
   if (!container) return;
-  const openPanels = [...container.querySelectorAll(".vditor-panel")].filter((el) => el.style.display !== "none" && el.offsetParent !== null);
+  // 不能用 offsetParent 判断：position:fixed 的面板 offsetParent 为 null 会漏检
+  // （标题面板即如此，Esc 直接退全屏且面板仍开）；用计算样式 + 几何尺寸判断。
+  const openPanels = [...container.querySelectorAll(".vditor-panel")].filter((el) => {
+    const cs = getComputedStyle(el);
+    return cs.display !== "none" && cs.visibility !== "hidden" && el.getBoundingClientRect().height > 0;
+  });
   if (openPanels.length) {
     openPanels.forEach((el) => (el.style.display = "none"));
     lastEscHandledAt = Date.now();
@@ -313,6 +318,112 @@ const observeFullscreen = () => {
   if (!container || fullscreenObserver) return;
   fullscreenObserver = new MutationObserver(syncFullscreenHost);
   fullscreenObserver.observe(container, { attributes: true, attributeFilter: ["class"] });
+};
+
+// 工具栏面板（表情/标题/导出/编辑模式等 .vditor-panel 与 .vditor-hint）防裁切：
+// 面板原为工具栏项内 absolute 定位，会被祖先 overflow（窄屏工具栏 overflow-x:auto、
+// wrapper overflow:hidden）裁切，或被内容区层叠盖住，宽窄视口/全屏均有复现。
+// 面板打开时转 position:fixed 并保留其几何位置（钳制在视口内），fixed 脱离
+// overflow 裁切；若祖先有 transform/filter/backdrop-filter 等 containing-block
+// 制造者，fixed 相对该祖先定位，坐标需减去祖先 rect 补偿。关闭时还原内联样式。
+let panelObserver = null;
+let panelRaf = 0;
+const panelOriginalStyle = new WeakMap();
+const findContainingBlock = (el) => {
+  let node = el.parentElement;
+  while (node && node !== document.body) {
+    const cs = getComputedStyle(node);
+    if (
+      cs.transform !== "none" || cs.filter !== "none" || cs.perspective !== "none" ||
+      (cs.backdropFilter && cs.backdropFilter !== "none") ||
+      /transform|filter|perspective/.test(cs.willChange || "") ||
+      /layout|paint|strict|content/.test(cs.contain || "")
+    ) return node;
+    node = node.parentElement;
+  }
+  return null;
+};
+const positionPanelFixed = (panel) => {
+  const rect = panel.getBoundingClientRect();
+  if (!rect.height) return;
+  if (!panelOriginalStyle.has(panel)) panelOriginalStyle.set(panel, panel.getAttribute("style") || "");
+  const margin = 8;
+  let left = rect.left;
+  let top = rect.top;
+  left = Math.max(margin, Math.min(left, window.innerWidth - rect.width - margin));
+  if (top + rect.height > window.innerHeight - margin) {
+    top = Math.max(margin, window.innerHeight - rect.height - margin);
+  }
+  const cb = findContainingBlock(panel);
+  if (cb) {
+    const cbRect = cb.getBoundingClientRect();
+    left -= cbRect.left;
+    top -= cbRect.top;
+  }
+  panel.style.position = "fixed";
+  panel.style.left = `${Math.round(left)}px`;
+  panel.style.top = `${Math.round(top)}px`;
+  panel.style.right = "auto";
+  panel.style.zIndex = "420";
+  panel.style.maxWidth = `calc(100vw - ${margin * 2}px)`;
+  panel.dataset.cpPanelFixed = "1";
+};
+const restorePanelStyle = (panel) => {
+  if (!panel.dataset.cpPanelFixed) return;
+  delete panel.dataset.cpPanelFixed;
+  const original = panelOriginalStyle.get(panel);
+  if (original) panel.setAttribute("style", original);
+  else panel.removeAttribute("style");
+  // 还原后 Vditor 的 display:none 必须保留，避免面板复活
+  panel.style.display = "none";
+};
+const syncPanels = () => {
+  const container = document.getElementById(vditorId);
+  if (!container) return;
+  container.querySelectorAll(".vditor-panel, .vditor-hint").forEach((panel) => {
+    const cs = getComputedStyle(panel);
+    const visible = cs.display !== "none" && cs.visibility !== "hidden";
+    if (visible) {
+      if (!panel.dataset.cpPanelFixed) positionPanelFixed(panel);
+    } else if (panel.dataset.cpPanelFixed) {
+      restorePanelStyle(panel);
+    }
+  });
+};
+const scheduleSyncPanels = () => {
+  if (panelRaf) return;
+  panelRaf = requestAnimationFrame(() => {
+    panelRaf = 0;
+    syncPanels();
+  });
+};
+const repositionOpenPanels = () => {
+  const container = document.getElementById(vditorId);
+  if (!container) return;
+  container.querySelectorAll(".vditor-panel[data-cp-panel-fixed], .vditor-hint[data-cp-panel-fixed]").forEach((panel) => {
+    // 先清 fixed 标记按当前几何重算（滚动/缩放后按钮位置已变）
+    delete panel.dataset.cpPanelFixed;
+    const original = panelOriginalStyle.get(panel);
+    if (original) panel.setAttribute("style", original);
+    panel.style.display = "block";
+    positionPanelFixed(panel);
+  });
+};
+const observePanels = () => {
+  const container = document.getElementById(vditorId);
+  if (!container || panelObserver) return;
+  panelObserver = new MutationObserver(scheduleSyncPanels);
+  panelObserver.observe(container, { attributes: true, attributeFilter: ["style", "class"], subtree: true });
+  window.addEventListener("resize", repositionOpenPanels);
+  window.addEventListener("scroll", repositionOpenPanels, true);
+};
+const stopObservePanels = () => {
+  panelObserver?.disconnect();
+  panelObserver = null;
+  if (panelRaf) cancelAnimationFrame(panelRaf);
+  panelRaf = 0;
+  window.removeEventListener("resize", repositionOpenPanels);
+  window.removeEventListener("scroll", repositionOpenPanels, true);
 };
 
 // 获取编辑器配置
@@ -573,6 +684,7 @@ const initEditor = async () => {
     if (isUnmounted) return;
     editor = new VditorConstructor(vditorId, config);
     observeFullscreen();
+    observePanels();
     if (!vditorContainer.dataset.cpToolbarBound) {
       vditorContainer.dataset.cpToolbarBound = "1";
       vditorContainer.addEventListener("click", onToolbarClickCapture, true);
@@ -800,6 +912,7 @@ onUnmounted(() => {
   window.removeEventListener("keydown", onWindowKeydown);
   fullscreenObserver?.disconnect();
   fullscreenObserver = null;
+  stopObservePanels();
   restoreFromFullscreenHost();
   document.body.style.overflow = "";
   isUnmounted = true;

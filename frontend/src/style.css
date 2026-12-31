@@ -399,8 +399,8 @@ input:disabled,select:disabled,textarea:disabled{opacity:.55;filter:saturate(.4)
   .text-xs{font-size:13px}
   input,select,textarea{font-size:16px}
   .uppy-Dashboard-actions,.uppy-DashboardContent-actions{flex-wrap:wrap;gap:8px}
-  .vditor-toolbar{flex-wrap:nowrap;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-  .vditor-toolbar::-webkit-scrollbar{display:none}
+  /* 窄屏工具栏换行多行：overflow-x:auto 会连带裁切下拉面板（overflow-y 计算为 auto），禁止 */
+  .vditor-toolbar{flex-wrap:wrap;overflow:visible !important}
 }
 @media(pointer:coarse){
   .file-item__action-btn{width:44px !important;height:44px !important}
