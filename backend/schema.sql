@@ -9,8 +9,6 @@ DROP TABLE IF EXISTS api_keys;
 DROP TABLE IF EXISTS admin_tokens;
 DROP TABLE IF EXISTS admins;
 DROP TABLE IF EXISTS pastes;
-DROP TABLE IF EXISTS file_passwords;
-DROP TABLE IF EXISTS paste_passwords;
 DROP TABLE IF EXISTS tasks;
 DROP TABLE IF EXISTS fs_meta;
 DROP TABLE IF EXISTS storage_mounts;
@@ -253,24 +251,6 @@ CREATE INDEX idx_fs_search_entries_mount_modified ON fs_search_index_entries(mou
 CREATE INDEX idx_fs_search_entries_modified ON fs_search_index_entries(modified_ms DESC, id DESC);
 CREATE INDEX idx_fs_search_entries_mount_run ON fs_search_index_entries(mount_id, index_run_id);
 CREATE INDEX idx_fs_search_dirty_mount ON fs_search_index_dirty(mount_id, created_at_ms ASC);
-
--- 创建file_passwords表 - 存储文件密码
-CREATE TABLE file_passwords (
-  file_id TEXT PRIMARY KEY,
-  plain_password TEXT NOT NULL,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE
-);
-
--- 创建paste_passwords表 - 存储文本密码
-CREATE TABLE paste_passwords (
-  paste_id TEXT PRIMARY KEY,
-  plain_password TEXT NOT NULL,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (paste_id) REFERENCES pastes(id) ON DELETE CASCADE
-);
 
 -- 创建system_settings表 - 存储系统设置
 CREATE TABLE system_settings (

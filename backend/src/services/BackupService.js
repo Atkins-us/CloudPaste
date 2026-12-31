@@ -15,8 +15,8 @@ export class BackupService {
 
     // 模块与数据表的映射关系
     this.moduleTableMapping = {
-      text_management: ["pastes", "paste_passwords"],
-      file_management: ["files", "file_passwords"],
+      text_management: ["pastes"],
+      file_management: ["files"],
       vfs_management: ["vfs_nodes"],
       mount_management: ["storage_mounts"],
       storage_config: ["storage_configs", "principal_storage_acl"],
@@ -31,8 +31,6 @@ export class BackupService {
     // 表的依赖关系（用于确定导入顺序）
     // 基于实际的外键约束关系和应用层依赖关系
     this.tableDependencies = {
-      paste_passwords: ["pastes"],
-      file_passwords: ["files"],
       admin_tokens: ["admins"],
       storage_configs: ["admins"], // storage_configs.admin_id -> admins.id
       storage_mounts: ["storage_configs"], // storage_mounts.storage_config_id -> storage_configs.id
@@ -298,6 +296,12 @@ export class BackupService {
     this.validateBackupData(backupData);
 
     let { data } = backupData;
+    // 历史明文密码表已删除（迁移 v35）：旧备份中的两表直接忽略，不还原明文
+    if (data && (data.paste_passwords || data.file_passwords)) {
+      data = { ...data };
+      delete data.paste_passwords;
+      delete data.file_passwords;
+    }
 
     // 进行 admin_id 映射（仅合并模式需要挂接到现有管理员）
     if (currentAdminId && mode === "merge") {
@@ -446,6 +450,12 @@ export class BackupService {
     this.validateBackupData(backupData);
 
     let { data } = backupData;
+    // 历史明文密码表已删除（迁移 v35）：旧备份中的两表直接忽略，不还原明文
+    if (data && (data.paste_passwords || data.file_passwords)) {
+      data = { ...data };
+      delete data.paste_passwords;
+      delete data.file_passwords;
+    }
     if (currentAdminId && mode === "merge") {
       data = this.mapAdminIds(data, currentAdminId);
     }
@@ -648,55 +658,7 @@ export class BackupService {
       }
     }
 
-    // 检查 file_passwords 的依赖
-    if (data.file_passwords) {
-      for (const filePassword of data.file_passwords) {
-        const hasFile = data.files?.some((file) => file.id === filePassword.file_id);
-        if (!hasFile) {
-          try {
-            const existingFile = await this.db.prepare(`SELECT id FROM files WHERE id = ?`).bind(filePassword.file_id).first();
 
-            if (!existingFile) {
-              issues.push({
-                type: "missing_dependency",
-                table: "file_passwords",
-                record_id: filePassword.file_id,
-                dependency_table: "files",
-                dependency_id: filePassword.file_id,
-                message: `文件密码记录依赖的文件 "${filePassword.file_id}" 不存在`,
-              });
-            }
-          } catch (error) {
-            console.warn(`[BackupService] 检查文件依赖时出错: ${error.message}`);
-          }
-        }
-      }
-    }
-
-    // 检查 paste_passwords 的依赖
-    if (data.paste_passwords) {
-      for (const pastePassword of data.paste_passwords) {
-        const hasPaste = data.pastes?.some((paste) => paste.id === pastePassword.paste_id);
-        if (!hasPaste) {
-          try {
-            const existingPaste = await this.db.prepare(`SELECT id FROM pastes WHERE id = ?`).bind(pastePassword.paste_id).first();
-
-            if (!existingPaste) {
-              issues.push({
-                type: "missing_dependency",
-                table: "paste_passwords",
-                record_id: pastePassword.paste_id,
-                dependency_table: "pastes",
-                dependency_id: pastePassword.paste_id,
-                message: `文本密码记录依赖的文本 "${pastePassword.paste_id}" 不存在`,
-              });
-            }
-          } catch (error) {
-            console.warn(`[BackupService] 检查文本依赖时出错: ${error.message}`);
-          }
-        }
-      }
-    }
 
     return issues;
   }

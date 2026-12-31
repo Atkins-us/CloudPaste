@@ -140,37 +140,4 @@ backupRoutes.get("/api/admin/backup/modules", requireAdmin, async (c) => {
   return jsonOk(c, { modules }, "获取模块信息成功");
 });
 
-/**
- * 一次性导出历史明文密码表（删表前备份用，导出后即移除本端点）
- * POST /api/admin/backup/plain-password-export-once
- * 需请求头 x-once-key，其 SHA-256 须与下方常量一致
- */
-const PLAIN_PASSWORD_EXPORT_KEY_SHA256 =
-  "7da00e45c7684ff3ad88dc1247e83322698d93979f03c2dfa764bbfd8ab10341";
-backupRoutes.post("/api/admin/backup/plain-password-export-once", async (c) => {
-  const key = c.req.header("x-once-key") || "";
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
-  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  if (hex !== PLAIN_PASSWORD_EXPORT_KEY_SHA256) {
-    return c.json({ success: false, message: "unauthorized" }, 401);
-  }
-  const db = c.env.DB;
-  const out = { exported_at: new Date().toISOString(), tables: {} };
-  for (const table of ["paste_passwords", "file_passwords"]) {
-    const schema = await db
-      .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name=?")
-      .bind(table)
-      .first();
-    let rows = [];
-    if (schema) {
-      const res = await db.prepare(`SELECT * FROM ${table}`).all();
-      rows = res?.results || [];
-    }
-    out.tables[table] = { schema_sql: schema?.sql || null, row_count: rows.length, rows };
-  }
-  return new Response(JSON.stringify(out), {
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-  });
-});
-
 export { backupRoutes };

@@ -276,7 +276,8 @@ export class PasteRepository extends BaseRepository {
    * @returns {Promise<Object>} 删除结果
    */
   async deletePasswordRecord(pasteId) {
-    return await this.execute(`DELETE FROM ${DbTables.PASTE_PASSWORDS} WHERE paste_id = ?`, [pasteId]);
+    // 历史明文表已删除（迁移 v35），保留空操作兼容调用方
+    return { success: true, changes: 0 };
   }
 
   // ==================== 管理员专用查询方法 ====================

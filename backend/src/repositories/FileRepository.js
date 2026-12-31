@@ -433,7 +433,8 @@ export class FileRepository extends BaseRepository {
    * @returns {Promise<Object>} 删除结果
    */
   async deleteFilePasswordRecord(fileId) {
-    return await this.execute(`DELETE FROM ${DbTables.FILE_PASSWORDS} WHERE file_id = ?`, [fileId]);
+    // 历史明文表已删除（迁移 v35），保留空操作兼容调用方
+    return { success: true, changes: 0 };
   }
 
   // ==================== 搜索方法 ====================

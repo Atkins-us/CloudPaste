@@ -11,9 +11,7 @@ export const DbTables = {
   STORAGE_CONFIGS: "storage_configs", // 通用"存储配置表"
   PRINCIPAL_STORAGE_ACL: "principal_storage_acl", // 主体 -> 存储配置 ACL 表
   FILES: "files", // 文件表
-  FILE_PASSWORDS: "file_passwords", // 历史文件明文密码表（已停写停返，待确认后删表）
   SYSTEM_SETTINGS: "system_settings", // 系统设置表
-  PASTE_PASSWORDS: "paste_passwords", // 历史文本明文密码表（已停写停返，待确认后删表）
   STORAGE_MOUNTS: "storage_mounts", // 存储挂载表
   FS_META: "fs_meta", // 目录 Meta 配置表
   FS_SEARCH_INDEX_ENTRIES: "fs_search_index_entries", // FS 搜索索引（条目表，派生数据）

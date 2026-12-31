@@ -47,19 +47,6 @@ export async function createPasteTables(db) {
     )
     .run();
 
-  await db
-    .prepare(
-      `
-      CREATE TABLE IF NOT EXISTS ${DbTables.PASTE_PASSWORDS} (
-        paste_id TEXT PRIMARY KEY,
-        plain_password TEXT NOT NULL,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (paste_id) REFERENCES ${DbTables.PASTES}(id) ON DELETE CASCADE
-      )
-    `
-    )
-    .run();
 
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_pastes_is_public ON ${DbTables.PASTES}(is_public)`).run();
 }
@@ -226,19 +213,6 @@ export async function createFileTables(db) {
     )
     .run();
 
-  await db
-    .prepare(
-      `
-      CREATE TABLE IF NOT EXISTS ${DbTables.FILE_PASSWORDS} (
-        file_id TEXT PRIMARY KEY,
-        plain_password TEXT NOT NULL,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (file_id) REFERENCES ${DbTables.FILES}(id) ON DELETE CASCADE
-      )
-    `
-    )
-    .run();
 }
 
 export async function createFsMetaTables(db) {

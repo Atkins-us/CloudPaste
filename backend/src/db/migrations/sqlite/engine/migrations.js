@@ -829,6 +829,14 @@ export async function runLegacyMigrationByVersion(db, version) {
       break;
     }
 
+    case 35: {
+      // 明文密码退役收尾：删除历史明文表（删表前已备份，密码只存哈希）
+      console.log("版本35：删除历史明文密码表 paste_passwords / file_passwords...");
+      await db.prepare("DROP TABLE IF EXISTS paste_passwords").run();
+      await db.prepare("DROP TABLE IF EXISTS file_passwords").run();
+      break;
+    }
+
     default:
       console.log(`未知的迁移版本: ${version}`);
       break;
