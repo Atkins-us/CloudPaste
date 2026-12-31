@@ -231,9 +231,17 @@ const onToolbarClickCapture = (e) => {
 // 退出全屏：复用 Vditor 全屏按钮自身的切换逻辑（图标、body overflow、zIndex 一并还原），
 // 避免手工摘 class 与 Vditor 内部状态不一致。
 let lastEscHandledAt = 0;
-const exitFullscreen = () => {
+// 注意：Vditor 把 .vditor 与 .vditor--fullscreen 类加在 #vditorId 元素自身
+// （initUI 清空其 innerHTML 并 addClass），不是子孙节点；查全屏必须先查自身，
+// 只用 querySelector 查子孙永远找不到，这正是上一轮 Esc 无反应的根因。
+const getFullscreenEl = () => {
   const container = document.getElementById(vditorId);
-  const vditorEl = container?.querySelector(".vditor--fullscreen");
+  if (!container) return null;
+  if (container.classList.contains("vditor--fullscreen")) return container;
+  return container.querySelector(".vditor--fullscreen");
+};
+const exitFullscreen = () => {
+  const vditorEl = getFullscreenEl();
   if (!vditorEl) return false;
   const btn = vditorEl.querySelector('.vditor-toolbar button[data-type="fullscreen"]');
   if (btn) {
@@ -266,9 +274,45 @@ const onWindowKeydown = (e) => {
   if (dialogState.isOpen) return;
   if (Date.now() - lastEscHandledAt < 80) return;
   const container = document.getElementById(vditorId);
-  if (!container?.querySelector(".vditor--fullscreen")) return;
-  if (e.target !== document.body && !container.contains(e.target)) return;
+  if (!container || !getFullscreenEl()) return;
+  if (e.target !== document.body && e.target !== container && !container.contains(e.target)) return;
   handleEsc();
+};
+
+// 全屏时把编辑器元素移到 body 下、退出时还原回原位。
+// 祖先链（shell-main 的 overflow-x:clip + 入场动画填充帧、editor-container 入场动画、
+// 各层玻璃/层叠上下文）会锚定或裁切 position:fixed，逐个中和属性已实测不可靠；
+// 移到 body 后 fixed 直接相对视口，三处挂载（首页/文本查看/后台设置）统一生效。
+// 移动 DOM 节点不影响 Vditor 内部引用与已绑定的事件监听。
+let fullscreenObserver = null;
+let fullscreenPlaceholder = null;
+const restoreFromFullscreenHost = () => {
+  const container = document.getElementById(vditorId);
+  if (container && fullscreenPlaceholder?.parentNode) {
+    fullscreenPlaceholder.parentNode.insertBefore(container, fullscreenPlaceholder);
+    fullscreenPlaceholder.remove();
+  }
+  fullscreenPlaceholder = null;
+};
+const syncFullscreenHost = () => {
+  const container = document.getElementById(vditorId);
+  if (!container) return;
+  const isFullscreen = container.classList.contains("vditor--fullscreen");
+  if (isFullscreen && container.parentNode !== document.body) {
+    fullscreenPlaceholder = document.createComment("cp-vditor-fullscreen-anchor");
+    container.parentNode.insertBefore(fullscreenPlaceholder, container);
+    document.body.appendChild(container);
+    window.dispatchEvent(new Event("resize"));
+  } else if (!isFullscreen && fullscreenPlaceholder) {
+    restoreFromFullscreenHost();
+    window.dispatchEvent(new Event("resize"));
+  }
+};
+const observeFullscreen = () => {
+  const container = document.getElementById(vditorId);
+  if (!container || fullscreenObserver) return;
+  fullscreenObserver = new MutationObserver(syncFullscreenHost);
+  fullscreenObserver.observe(container, { attributes: true, attributeFilter: ["class"] });
 };
 
 // 获取编辑器配置
@@ -528,6 +572,7 @@ const initEditor = async () => {
 
     if (isUnmounted) return;
     editor = new VditorConstructor(vditorId, config);
+    observeFullscreen();
     if (!vditorContainer.dataset.cpToolbarBound) {
       vditorContainer.dataset.cpToolbarBound = "1";
       vditorContainer.addEventListener("click", onToolbarClickCapture, true);
@@ -753,6 +798,10 @@ onMounted(async () => {
 // 组件卸载
 onUnmounted(() => {
   window.removeEventListener("keydown", onWindowKeydown);
+  fullscreenObserver?.disconnect();
+  fullscreenObserver = null;
+  restoreFromFullscreenHost();
+  document.body.style.overflow = "";
   isUnmounted = true;
   if (!props.isPlainTextMode && editor) {
     try {

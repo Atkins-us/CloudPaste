@@ -345,7 +345,17 @@ select{color-scheme:light dark}
    只在全屏期间生效，退出即恢复玻璃观感。transform 用 !important 压过入场动画的填充帧，
    不摘 animation 本身，避免退出全屏时入场动画重播闪烁。 */
 .vditor--fullscreen{position:fixed !important;inset:0 !important;width:100vw !important;height:100dvh !important;max-height:none !important;z-index:300 !important;border-radius:0 !important;background:var(--cp-bg)}
-.vditor--fullscreen .vditor-content{height:calc(100dvh - 42px) !important}
+.vditor--fullscreen .vditor-content{height:calc(100dvh - 42px) !important;min-height:0 !important}
+/* 全屏元素由 VditorUnified 移到 body 下（脱离祖先链锚定/裁切），scoped 样式随之失效，
+   在此全局补齐工具栏层级、面板、预览区主题，避免下拉被盖或预览成白色浮块 */
+body>.vditor--fullscreen{margin:0 !important;border:none !important;color:var(--cp-text);overflow:hidden !important}
+body>.vditor--fullscreen .vditor-toolbar{position:relative;z-index:30;background:color-mix(in srgb,var(--cp-glow-a) 26%,var(--cp-surface)) !important;border-bottom:1px solid var(--cp-border-soft) !important;padding:8px 10px !important}
+body>.vditor--fullscreen .vditor-content{position:relative;z-index:1}
+body>.vditor--fullscreen .vditor-panel{z-index:40 !important;background:var(--cp-popover-bg,var(--cp-surface)) !important;border:1px solid var(--cp-border) !important;box-shadow:var(--cp-elev-2) !important;color:var(--cp-text)}
+body>.vditor--fullscreen :is(.vditor-content,.vditor-ir,.vditor-wysiwyg,.vditor-sv,.vditor-preview){background:transparent !important;color:var(--cp-text) !important}
+body>.vditor--fullscreen .vditor-preview{border-left:1px solid var(--cp-border-soft) !important}
+body>.vditor--fullscreen .vditor-reset{color:var(--cp-text) !important}
+body>.vditor--fullscreen .vditor-toolbar__item svg{color:var(--cp-text)}
 .vditor-editor-wrapper:has(.vditor--fullscreen){overflow:visible !important}
 body:has(.vditor--fullscreen) :is(.shell-main,.shell-view,.editor-container,.editor-card,.editor-wrapper,.vditor-editor-wrapper,.paste-view-editor-wrapper,.paste-view-editor,.admin-shell,.admin-main,.admin-stage,.admin-column,.admin-panel,.admin-panel-inner){
   backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
