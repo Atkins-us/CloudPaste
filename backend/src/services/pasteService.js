@@ -248,8 +248,8 @@ export async function createPaste(db, pasteData, created_by, repositoryFactory =
     updated_at: createdAt,
   };
 
-  // 使用 Repository 创建文本分享（包含密码处理）
-  await pasteRepository.createPasteWithPassword(pasteDataForRepo, pasteData.password);
+  // 使用 Repository 创建文本分享（密码仅存哈希，不再写明文记录）
+  await pasteRepository.createPaste(pasteDataForRepo);
 
   // 返回创建结果
   return {
@@ -345,9 +345,6 @@ export async function verifyPastePassword(db, slug, password, incrementViews = t
     });
   }
 
-  // 查询明文密码
-  const plainPassword = await pasteRepository.findPasswordByPasteId(paste.id);
-
   // 增加查看次数（如果需要）
   if (incrementViews) {
     const result = await incrementAndCheckPasteViews(db, paste.id, paste.max_views);
@@ -357,11 +354,8 @@ export async function verifyPastePassword(db, slug, password, incrementViews = t
     }
   }
 
-  // 返回包含明文密码的完整paste对象
-  return {
-    ...paste,
-    plain_password: plainPassword,
-  };
+  // 返回 paste 对象（不再附带明文密码）
+  return { ...paste };
 }
 
 /**
@@ -505,8 +499,8 @@ export async function getPasteById(db, id, repositoryFactory = null, encryptionS
   const pasteRepository = factory.getPasteRepository();
   const apiKeyRepository = factory.getApiKeyRepository();
 
-  // 查询文本分享记录（包含密码信息）
-  const paste = await pasteRepository.findByIdWithPassword(id, true);
+  // 查询文本分享记录（不含明文密码；哈希在下方剔除）
+  const paste = await pasteRepository.findById(id);
 
   if (!paste) {
     throw new NotFoundError("文本分享不存在");
@@ -706,10 +700,8 @@ export async function updatePaste(db, slug, updateData, created_by = null, repos
   // 使用 Repository 执行复杂更新
   await pasteRepository.updatePasteComplex(paste.id, updateDataForRepo, updateOptions);
 
-  // 处理密码记录的更新
-  if (newPlainPassword) {
-    await pasteRepository.upsertPasswordRecord(paste.id, newPlainPassword);
-  } else if (clearPassword) {
+  // 密码变更/清除时，顺带清除历史明文记录（明文已停写）
+  if (newPlainPassword || clearPassword) {
     await pasteRepository.deletePasswordRecord(paste.id);
   }
 

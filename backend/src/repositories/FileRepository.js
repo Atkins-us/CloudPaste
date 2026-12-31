@@ -422,79 +422,18 @@ export class FileRepository extends BaseRepository {
   }
 
   // ==================== 密码管理方法 ====================
+  // 明文密码已退役（停写+停返）：不再创建/更新/读取明文记录，
+  // 密码只以哈希形式存于 files.password。历史明文表暂保留，
+  // 删表/清空须经用户单独确认后另行执行；此处仅保留删记录，
+  // 供改密码/清密码时顺带清除该文件的历史明文行。
 
   /**
-   * 创建文件明文密码记录
-   * @param {string} fileId - 文件ID
-   * @param {string} plainPassword - 明文密码
-   * @returns {Promise<Object>} 创建结果
-   */
-  async createFilePasswordRecord(fileId, plainPassword) {
-    return await this.execute(
-      `INSERT INTO ${DbTables.FILE_PASSWORDS} (file_id, plain_password, created_at, updated_at)
-       VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-      [fileId, plainPassword]
-    );
-  }
-
-  /**
-   * 更新文件的明文密码
-   * @param {string} fileId - 文件ID
-   * @param {string} plainPassword - 新的明文密码
-   * @returns {Promise<Object>} 更新结果
-   */
-  async updateFilePasswordRecord(fileId, plainPassword) {
-    return await this.execute(
-      `UPDATE ${DbTables.FILE_PASSWORDS}
-       SET plain_password = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE file_id = ?`,
-      [plainPassword, fileId]
-    );
-  }
-
-  /**
-   * 删除文件的密码记录
+   * 删除文件的历史明文密码记录（如有）
    * @param {string} fileId - 文件ID
    * @returns {Promise<Object>} 删除结果
    */
   async deleteFilePasswordRecord(fileId) {
     return await this.execute(`DELETE FROM ${DbTables.FILE_PASSWORDS} WHERE file_id = ?`, [fileId]);
-  }
-
-  /**
-   * 检查文件是否有密码记录
-   * @param {string} fileId - 文件ID
-   * @returns {Promise<boolean>} 是否存在密码记录
-   */
-  async hasFilePasswordRecord(fileId) {
-    const result = await this.queryFirst(`SELECT file_id FROM ${DbTables.FILE_PASSWORDS} WHERE file_id = ?`, [fileId]);
-
-    return !!result;
-  }
-
-  /**
-   * 创建或更新文件密码记录
-   * @param {string} fileId - 文件ID
-   * @param {string} plainPassword - 明文密码
-   * @returns {Promise<Object>} 操作结果
-   */
-  async upsertFilePasswordRecord(fileId, plainPassword) {
-    const exists = await this.hasFilePasswordRecord(fileId);
-
-    if (exists) {
-      return await this.updateFilePasswordRecord(fileId, plainPassword);
-    } else {
-      return await this.createFilePasswordRecord(fileId, plainPassword);
-    }
-  }
-
-  /**
-   * 获取文件密码信息
-   * @param {string} fileId - 文件ID
-   * @returns {Promise<Object|null>} 密码信息对象，包含plain_password字段
-   */
-  async getFilePassword(fileId) {
-    return await this.queryFirst(`SELECT plain_password FROM ${DbTables.FILE_PASSWORDS} WHERE file_id = ?`, [fileId]);
   }
 
   // ==================== 搜索方法 ====================

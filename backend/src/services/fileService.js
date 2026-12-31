@@ -478,8 +478,8 @@ export class FileService {
       const passwordHash = await hashPassword(password);
       updateData.password = passwordHash;
 
-      // 使用 FileRepository 更新或插入明文密码
-      await this.fileRepository.upsertFilePasswordRecord(fileId, password);
+      // 明文已停写；改密码时顺带清除历史明文记录
+      await this.fileRepository.deleteFilePasswordRecord(fileId);
     } else {
       // 明确提供了空密码，表示要清除密码
       updateData.password = null;
@@ -568,13 +568,6 @@ export class FileService {
       type: fileType,
       typeName: fileTypeName,
     };
-
-    if (file.password) {
-      const passwordInfo = await this.fileRepository.getFilePassword(file.id);
-      if (passwordInfo && passwordInfo.plain_password) {
-        result.plain_password = passwordInfo.plain_password;
-      }
-    }
 
     if (result.created_by && result.created_by.startsWith("apikey:")) {
       const keyId = result.created_by.substring(7);
@@ -842,13 +835,6 @@ export class FileService {
       type: fileType,
       typeName: fileTypeName,
     };
-
-    if (file.password) {
-      const passwordInfo = await this.fileRepository.getFilePassword(file.id);
-      if (passwordInfo && passwordInfo.plain_password) {
-        result.plain_password = passwordInfo.plain_password;
-      }
-    }
 
     if (!includeLinks) {
       return result;

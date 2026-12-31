@@ -133,16 +133,10 @@ export const registerPastesProtectedRoutes = (router) => {
 
       paste.has_password = !!paste.password;
 
-      let plainPassword = null;
-      if (paste.has_password) {
-        plainPassword = await pasteRepository.findPasswordByPasteId(paste.id);
-      }
-
       const { password: _passwordHash, ...pasteWithoutHash } = paste;
       const rawAccess = await buildPasteRawAccess(paste, getEncryptionSecret(c));
       result = {
         ...pasteWithoutHash,
-        plain_password: plainPassword,
         ...rawAccess,
       };
     }

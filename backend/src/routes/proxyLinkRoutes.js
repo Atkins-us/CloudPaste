@@ -9,11 +9,12 @@
 
 import { Hono } from "hono";
 import { ApiStatus, UserType } from "../constants/index.js";
-import { ValidationError, NotFoundError, AuthorizationError } from "../http/errors.js";
+import { ValidationError, NotFoundError, AuthorizationError, AuthenticationError } from "../http/errors.js";
 import { LinkService } from "../storage/link/LinkService.js";
 import { FileService } from "../services/fileService.js";
 import { getEncryptionSecret } from "../utils/environmentUtils.js";
 import { getPrincipal } from "../security/middleware/securityContext.js";
+import { classifyProxyLinkPrincipal } from "../security/proxyLinkGuard.js";
 
 const proxyLinkRoutes = new Hono();
 
@@ -86,6 +87,16 @@ function buildLinkResponse({ url, header }) {
 }
 
 proxyLinkRoutes.post("/api/proxy/link", async (c) => {
+  // 应用层鉴权：本接口返回上游直链 URL/header，只允许 ADMIN / API_KEY。
+  // 反代（Cloudpaste-Proxy.js）以 Authorization: ApiKey/Bearer 调用；
+  // 匿名一律 401 拒绝，不按分享过期/max_views 放行，也不校验分享密码
+  // （密码校验属于分享访问链路，不属于链接解析接口）。
+  const principal = getPrincipal(c);
+  const verdict = classifyProxyLinkPrincipal(principal);
+  if (!verdict.allowed) {
+    throw new AuthenticationError(verdict.message);
+  }
+
   const db = c.env.DB;
   const encryptionSecret = getEncryptionSecret(c);
   const repositoryFactory = c.get("repos");
@@ -95,15 +106,13 @@ proxyLinkRoutes.post("/api/proxy/link", async (c) => {
   const linkService = new LinkService(db, encryptionSecret, repositoryFactory);
   const fileService = new FileService(db, encryptionSecret, repositoryFactory);
 
-  // 使用 principal，支持 ADMIN / API_KEY / 匿名三种身份
-  const principal = getPrincipal(c);
   let userType;
   let userIdOrInfo;
 
-  if (principal && principal.isAdmin) {
+  if (verdict.userType === "admin") {
     userType = UserType.ADMIN;
     userIdOrInfo = principal.id;
-  } else if (principal && principal.type === "apiKey") {
+  } else {
     const apiKeyInfo = principal.attributes?.keyInfo ?? {
       id: principal.id,
       basicPath: principal.attributes?.basicPath ?? "/",
@@ -111,9 +120,6 @@ proxyLinkRoutes.post("/api/proxy/link", async (c) => {
     };
     userType = UserType.API_KEY;
     userIdOrInfo = apiKeyInfo;
-  } else {
-    userType = UserType.ANONYMOUS;
-    userIdOrInfo = null;
   }
 
   switch (type) {

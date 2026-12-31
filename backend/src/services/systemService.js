@@ -50,12 +50,12 @@ export async function getDashboardStats(db, adminId, repositoryFactory) {
     // 获取基础统计数据
     const basicStats = await systemRepository.getDashboardStats();
 
-    // 获取最近一周的趋势数据
+    // 获取本周趋势数据（Asia/Shanghai 自然周，周一至周日）
     const weeklyTrends = await systemRepository.getWeeklyTrends();
 
-    // 处理每日数据，补全缺失的日期
-    const lastWeekPastes = processWeeklyData(weeklyTrends.pastes);
-    const lastWeekFiles = processWeeklyData(weeklyTrends.files);
+    // 按上海周日期映射为周一至周日 7 个计数（字段名保持兼容）
+    const lastWeekPastes = processWeeklyData(weeklyTrends.pastes, weeklyTrends.week?.dates);
+    const lastWeekFiles = processWeeklyData(weeklyTrends.files, weeklyTrends.week?.dates);
 
     // 文件索引摘要：与索引管理健康接口（/api/admin/fs/index/status 的 summary）同口径，
     // 仪表盘直接展示该字段即可与索引页对齐；存储用量来源里的 fs_index 计数是另一口径（见用量报告 scopeNote）。
@@ -93,6 +93,9 @@ export async function getDashboardStats(db, adminId, repositoryFactory) {
       fsIndexSummary,
       lastWeekPastes,
       lastWeekFiles,
+      // 新增（向后兼容）：与 lastWeek* 一一对应的上海日期（周一至周日），供前端做日期标签
+      weeklyDates: weeklyTrends.week?.dates ?? [],
+      weeklyTimezone: weeklyTrends.week?.timezone ?? "Asia/Shanghai",
     };
   } catch (error) {
     console.error("获取仪表盘统计数据失败:", error);

@@ -3,6 +3,7 @@
  */
 import { UserType, ApiStatus } from "../constants/index.js";
 import { RepositoryError, ValidationError, AuthorizationError, ConflictError } from "../http/errors.js";
+import { getShanghaiWeek, bucketWeeklyCounts } from "./weeklyTrends.js";
 
 /**
  * 生成随机字符串
@@ -62,33 +63,15 @@ export function formatFileSize(bytes) {
 }
 
 /**
- * 处理每周数据，确保有7天的数据
- * @param {Array} data - 包含日期和数量的数据
- * @returns {Array} 处理后的数据
+ * 处理本周数据，确保有周一至周日 7 天的数据
+ * 口径：Asia/Shanghai 自然周（见 utils/weeklyTrends.js）。
+ * @param {Array<{date:string,count:number}>} data 上海日期分桶数据
+ * @param {string[]} [dates] 周一至周日上海日期；缺省按当前上海周计算
+ * @returns {number[]} 周一至周日的计数
  */
-export function processWeeklyData(data) {
-  const result = new Array(7).fill(0);
-
-  if (!data || data.length === 0) return result;
-
-  // 获取过去7天的日期
-  const dates = [];
-  for (let i = 6; i >= 0; i--) {
-    const date = new Date();
-    date.setDate(date.getDate() - i);
-    dates.push(date.toISOString().split("T")[0]); // 格式：YYYY-MM-DD
-  }
-
-  // 将数据映射到对应日期
-  data.forEach((item) => {
-    const itemDate = item.date.split("T")[0]; // 处理可能的时间部分
-    const index = dates.indexOf(itemDate);
-    if (index !== -1) {
-      result[index] = item.count;
-    }
-  });
-
-  return result;
+export function processWeeklyData(data, dates) {
+  const weekDates = Array.isArray(dates) && dates.length === 7 ? dates : getShanghaiWeek().dates;
+  return bucketWeeklyCounts(data, weekDates);
 }
 
 /**

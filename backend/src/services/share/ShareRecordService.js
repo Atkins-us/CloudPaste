@@ -119,7 +119,8 @@ export class ShareRecordService {
         });
 
         if (password) {
-          await fileRepository.upsertFilePasswordRecord(existing.id, password);
+          // 明文已停写；覆盖更新密码时顺带清除历史明文记录
+          await fileRepository.deleteFilePasswordRecord(existing.id);
         }
 
         finalFileId = existing.id;
@@ -147,7 +148,6 @@ export class ShareRecordService {
           created_by: existing.created_by,
         };
 
-        fileForUrl.password_plain = password || null;
         return {
           id: existing.id,
           slug: existing.slug,
@@ -192,10 +192,6 @@ export class ShareRecordService {
       updated_at: now,
     });
 
-    if (password) {
-      await fileRepository.upsertFilePasswordRecord(fileId, password);
-    }
-
     const fileForUrl = {
       id: fileId,
       slug: finalSlug,
@@ -215,7 +211,6 @@ export class ShareRecordService {
       expires_at: expiresAt,
       views: 0,
       created_by: createdBy,
-      password_plain: password || null,
     };
 
     const response = {

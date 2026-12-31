@@ -265,178 +265,18 @@ export class PasteRepository extends BaseRepository {
   }
 
   // ==================== 密码管理方法 ====================
+  // 明文密码已退役（停写+停返）：不再创建/更新/读取明文记录，
+  // 密码只以哈希形式存于 pastes.password。历史明文表暂保留，
+  // 删表/清空须经用户单独确认后另行执行；此处仅保留删记录，
+  // 供改密码/清密码时顺带清除该文本的历史明文行。
 
   /**
-   * 创建文本分享明文密码记录
-   * @param {string} pasteId - 文本分享ID
-   * @param {string} plainPassword - 明文密码
-   * @returns {Promise<Object>} 创建结果
-   */
-  async createPasswordRecord(pasteId, plainPassword) {
-    return await this.execute(
-        `INSERT INTO ${DbTables.PASTE_PASSWORDS} (paste_id, plain_password, created_at, updated_at)
-       VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-        [pasteId, plainPassword]
-    );
-  }
-
-  /**
-   * 查找文本分享的明文密码
-   * @param {string} pasteId - 文本分享ID
-   * @returns {Promise<string|null>} 明文密码或null
-   */
-  async findPasswordByPasteId(pasteId) {
-    const result = await this.queryFirst(`SELECT plain_password FROM ${DbTables.PASTE_PASSWORDS} WHERE paste_id = ?`, [pasteId]);
-
-    return result?.plain_password || null;
-  }
-
-  /**
-   * 更新文本分享的明文密码
-   * @param {string} pasteId - 文本分享ID
-   * @param {string} plainPassword - 新的明文密码
-   * @returns {Promise<Object>} 更新结果
-   */
-  async updatePasswordRecord(pasteId, plainPassword) {
-    return await this.execute(
-        `UPDATE ${DbTables.PASTE_PASSWORDS}
-       SET plain_password = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE paste_id = ?`,
-        [plainPassword, pasteId]
-    );
-  }
-
-  /**
-   * 删除文本分享的密码记录
+   * 删除文本分享的历史明文密码记录（如有）
    * @param {string} pasteId - 文本分享ID
    * @returns {Promise<Object>} 删除结果
    */
   async deletePasswordRecord(pasteId) {
     return await this.execute(`DELETE FROM ${DbTables.PASTE_PASSWORDS} WHERE paste_id = ?`, [pasteId]);
-  }
-
-  /**
-   * 检查文本分享是否有密码记录
-   * @param {string} pasteId - 文本分享ID
-   * @returns {Promise<boolean>} 是否存在密码记录
-   */
-  async hasPasswordRecord(pasteId) {
-    const result = await this.queryFirst(`SELECT paste_id FROM ${DbTables.PASTE_PASSWORDS} WHERE paste_id = ?`, [pasteId]);
-
-    return !!result;
-  }
-
-  /**
-   * 创建或更新密码记录
-   * @param {string} pasteId - 文本分享ID
-   * @param {string} plainPassword - 明文密码
-   * @returns {Promise<Object>} 操作结果
-   */
-  async upsertPasswordRecord(pasteId, plainPassword) {
-    const exists = await this.hasPasswordRecord(pasteId);
-
-    if (exists) {
-      return await this.updatePasswordRecord(pasteId, plainPassword);
-    } else {
-      return await this.createPasswordRecord(pasteId, plainPassword);
-    }
-  }
-
-  // ==================== 复合操作方法 ====================
-
-  /**
-   * 创建文本分享（包含密码处理）
-   * @param {Object} pasteData - 文本分享数据
-   * @param {string} plainPassword - 明文密码（可选）
-   * @returns {Promise<Object>} 创建结果
-   */
-  async createPasteWithPassword(pasteData, plainPassword = null) {
-    // 确保包含必要的时间戳
-    const dataWithTimestamp = {
-      ...pasteData,
-      created_at: pasteData.created_at || new Date().toISOString(),
-      updated_at: pasteData.updated_at || new Date().toISOString(),
-    };
-
-    // 创建文本分享记录
-    const createResult = await this.create(DbTables.PASTES, dataWithTimestamp);
-
-    // 如果提供了明文密码，创建密码记录
-    if (plainPassword) {
-      await this.createPasswordRecord(pasteData.id, plainPassword);
-    }
-
-    return createResult;
-  }
-
-  /**
-   * 查找文本分享（包含密码信息）
-   * @param {string} slug - 唯一标识
-   * @param {boolean} includePassword - 是否包含明文密码
-   * @returns {Promise<Object|null>} 文本分享对象（包含密码信息）或null
-   */
-  async findBySlugWithPassword(slug, includePassword = false) {
-    const paste = await this.findBySlug(slug);
-
-    if (!paste) return null;
-
-    // 如果需要包含密码且文本有密码
-    if (includePassword && paste.password) {
-      const plainPassword = await this.findPasswordByPasteId(paste.id);
-      return {
-        ...paste,
-        plain_password: plainPassword,
-      };
-    }
-
-    return paste;
-  }
-
-  /**
-   * 查找文本分享（包含密码信息）
-   * @param {string} pasteId - 文本分享ID
-   * @param {boolean} includePassword - 是否包含明文密码
-   * @returns {Promise<Object|null>} 文本分享对象（包含密码信息）或null
-   */
-  async findByIdWithPassword(pasteId, includePassword = false) {
-    const paste = await this.findById(pasteId);
-
-    if (!paste) return null;
-
-    // 如果需要包含密码且文本有密码
-    if (includePassword && paste.password) {
-      const plainPassword = await this.findPasswordByPasteId(paste.id);
-      return {
-        ...paste,
-        plain_password: plainPassword,
-      };
-    }
-
-    return paste;
-  }
-
-  /**
-   * 更新文本分享（包含密码处理）
-   * @param {string} pasteId - 文本分享ID
-   * @param {Object} updateData - 更新数据
-   * @param {string} newPlainPassword - 新的明文密码（可选）
-   * @param {boolean} clearPassword - 是否清除密码
-   * @returns {Promise<Object>} 更新结果
-   */
-  async updatePasteWithPassword(pasteId, updateData, newPlainPassword = null, clearPassword = false) {
-    // 更新文本分享记录
-    const updateResult = await this.updatePaste(pasteId, updateData);
-
-    // 处理密码更新
-    if (clearPassword) {
-      // 清除密码
-      await this.deletePasswordRecord(pasteId);
-    } else if (newPlainPassword) {
-      // 更新或创建密码记录
-      await this.upsertPasswordRecord(pasteId, newPlainPassword);
-    }
-
-    return updateResult;
   }
 
   // ==================== 管理员专用查询方法 ====================

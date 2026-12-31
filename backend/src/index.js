@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import adminRoutes from "./routes/adminRoutes.js";
 import adminFsIndexRoutes from "./routes/adminFsIndexRoutes.js";
 import apiKeyRoutes from "./routes/apiKeyRoutes.js";
@@ -23,6 +22,7 @@ import scheduledRoutes from "./routes/scheduledRoutes.js";
 import { securityContext } from "./security/middleware/securityContext.js";
 import { withRepositories } from "./utils/repositories.js";
 import { errorBoundary } from "./http/middlewares/errorBoundary.js";
+import { corsMiddleware } from "./http/middlewares/cors.js";
 import { normalizeError, sanitizeErrorMessageForClient } from "./http/errors.js";
 
 const getTimeSource = () => {
@@ -107,56 +107,9 @@ app.use("*", structuredLogger);
 // 导入WebDAV配置
 import { WEBDAV_BASE_PATH } from "./webdav/auth/config/WebDAVConfig.js";
 
-// 统一CORS中间件
-app.use("*", async (c, next) => {
-  const isWebDAVPath = c.req.path === WEBDAV_BASE_PATH || c.req.path.startsWith(WEBDAV_BASE_PATH + "/");
-  const isRootPath = c.req.path === "/";
-
-  if (c.req.method === "OPTIONS" && (isWebDAVPath || isRootPath)) {
-    // WebDAV OPTIONS请求和根路径OPTIONS请求跳过CORS自动处理
-    console.log("WebDAV OPTIONS请求:", c.req.method, c.req.path);
-    await next();
-    return;
-  } else {
-    // 其他请求使用标准CORS处理
-    const corsMiddleware = cors({
-      origin: (origin) => {
-        return origin || "*";
-      },
-      allowHeaders: [
-        "Content-Type",
-        "Authorization",
-        "Range",
-        "X-API-KEY",
-        "X-FS-Path-Token",
-        "X-FS-Path-Tokens",
-        "X-Custom-Auth-Key",
-        "Depth",
-        "Destination",
-        "Overwrite",
-        "If-Match",
-        "If-None-Match",
-        "If-Modified-Since",
-        "If-Unmodified-Since",
-        "Lock-Token",
-        "Content-Range",
-        "Content-Length",
-        "X-Requested-With",
-        // FS / Share 流式上传自定义头
-        "X-FS-Filename",
-        "X-FS-Options",
-        "X-Share-Filename",
-        "X-Share-Options",
-      ],
-      allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK", "HEAD"],
-      exposeHeaders: ["ETag", "Content-Length", "Content-Disposition", "Content-Range", "Accept-Ranges", "X-Request-Id"],
-      maxAge: 86400,
-      credentials: true,
-    });
-
-    return await corsMiddleware(c, next);
-  }
-});
+// 统一CORS中间件：白名单反射 + 仅白名单带 credentials（见 http/middlewares/cors.js）
+// WebDAV 路径与根路径 OPTIONS 在中间件内跳过，保留 WebDAV 客户端既有头口径。
+app.use("*", corsMiddleware({ webdavBasePath: WEBDAV_BASE_PATH }));
 
 app.use("*", errorBoundary());
 app.use("*", withRepositories());

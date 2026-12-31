@@ -7,6 +7,7 @@ import { BaseRepository } from "./BaseRepository.js";
 import { DbTables } from "../constants/index.js";
 import { DEFAULT_SETTINGS, SETTING_GROUPS, SETTING_TYPES, SETTING_FLAGS, validateSettingValue, convertSettingValue } from "../constants/settings.js";
 import { ValidationError } from "../http/errors.js";
+import { getShanghaiWeek, fillWeeklyBuckets, bucketWeeklyCounts } from "../utils/weeklyTrends.js";
 
 export class SystemRepository extends BaseRepository {
   /**
@@ -75,44 +76,86 @@ export class SystemRepository extends BaseRepository {
   }
 
   /**
-   * 获取最近一周的数据趋势
-   * @returns {Promise<Object>} 趋势数据
+   * 获取本周活动趋势（Asia/Shanghai 自然周，周一至周日）
+   *
+   * 口径（上传 + 创建分享）：
+   * - pastes：文本分享创建（pastes.created_at）。
+   * - files：文件分享创建/存储配置上传（files.created_at，
+   *   ShareRecordService 写入）＋挂载上传中落 vfs_nodes 的文件节点
+   *   （Telegram/Discord 驱动的挂载上传不写 files、只写 vfs_nodes）。
+   *   双计防护：存储配置上传到 Telegram/Discord 时同一事件同时写
+   *   vfs_nodes 与 files（files.storage_path = 'vfs:' || vfs_nodes.id），
+   *   故 vfs 侧用 NOT EXISTS 反连接排除已被 files 引用的节点。
+   *   挂载上传后再单独创建分享是两个事件（files.storage_path 为
+   *   挂载相对路径而非 vfs: 前缀），分别计数，符合“上传+创建分享”。
+   * - 已知缺口：非 Telegram/Discord 挂载（Drive/R2/S3/WebDAV 等）
+   *   上传不写任何 DB 事件行（只写远端对象），无法计入；
+   *   vfs_nodes 侧还会计入 Telegram/Discord 内的文件复制
+   *   （copy 新建节点，与上传不可区分）。
+   *
+   * created_at 为 UTC，SQL 用 date(created_at, '+8 hours') 换算
+   * 上海日期分桶（兼容 ISO 与 CURRENT_TIMESTAMP 两种格式），
+   * 本周一 00:00 上海时间 = 周日 16:00 UTC。
+   *
+   * @param {Date} [now] 注入当前时间（便于测试），默认现在
+   * @returns {Promise<{pastes:Array<{date:string,count:number}>,
+   *   files:Array<{date:string,count:number}>, week:Object}>}
+   *   pastes/files 均为周一至周日补齐的 7 桶，date 为上海日期。
    */
-  async getWeeklyTrends() {
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    const sevenDaysAgoISO = sevenDaysAgo.toISOString();
+  async getWeeklyTrends(now = new Date()) {
+    const week = getShanghaiWeek(now);
+    const range = [week.startDate, week.endDate];
 
-    // 文本分享趋势
-    const pastesQuery = `
-      SELECT
-        date(created_at) as date,
-        COUNT(*) as count
-      FROM ${DbTables.PASTES}
-      WHERE created_at >= ?
-      GROUP BY date(created_at)
-      ORDER BY date ASC
-    `;
-    const pastesResult = await this.query(pastesQuery, [sevenDaysAgoISO]);
+    const pastesResult = await this.query(
+      `SELECT date(created_at, '+8 hours') AS date, COUNT(*) AS count
+       FROM ${DbTables.PASTES}
+       WHERE date(created_at, '+8 hours') BETWEEN ? AND ?
+       GROUP BY date(created_at, '+8 hours')
+       ORDER BY date ASC`,
+      range,
+    );
 
-    // 文件上传趋势
-    const filesQuery = `
-      SELECT
-        date(created_at) as date,
-        COUNT(*) as count
-      FROM ${DbTables.FILES}
-      WHERE created_at >= ?
-      GROUP BY date(created_at)
-      ORDER BY date ASC
-    `;
-    const filesResult = await this.query(filesQuery, [sevenDaysAgoISO]);
+    const filesResult = await this.query(
+      `SELECT date(created_at, '+8 hours') AS date, COUNT(*) AS count
+       FROM ${DbTables.FILES}
+       WHERE date(created_at, '+8 hours') BETWEEN ? AND ?
+       GROUP BY date(created_at, '+8 hours')
+       ORDER BY date ASC`,
+      range,
+    );
+
+    // 挂载上传（Telegram/Discord）只落 vfs_nodes；旧库可能无此表，失败时降级为只数 files
+    let vfsRows = [];
+    try {
+      const vfsResult = await this.query(
+        `SELECT date(v.created_at, '+8 hours') AS date, COUNT(*) AS count
+         FROM ${DbTables.VFS_NODES} v
+         WHERE v.node_type = 'file'
+           AND v.status = 'active'
+           AND date(v.created_at, '+8 hours') BETWEEN ? AND ?
+           AND NOT EXISTS (
+             SELECT 1 FROM ${DbTables.FILES} f
+             WHERE f.storage_path = 'vfs:' || v.id
+           )
+         GROUP BY date(v.created_at, '+8 hours')
+         ORDER BY date ASC`,
+        range,
+      );
+      vfsRows = vfsResult.results || [];
+    } catch (e) {
+      console.warn("本周统计读取 vfs_nodes 失败，仅统计 files:", e?.message || e);
+    }
+
+    const fileCounts = bucketWeeklyCounts(filesResult.results || [], week.dates);
+    const vfsCounts = bucketWeeklyCounts(vfsRows, week.dates);
+    const files = week.dates.map((date, i) => ({ date, count: fileCounts[i] + vfsCounts[i] }));
 
     return {
-      pastes: pastesResult.results || [],
-      files: filesResult.results || [],
+      pastes: fillWeeklyBuckets(pastesResult.results || [], week.dates),
+      files,
+      week,
     };
   }
-
 
   /**
    * 清理过期数据
