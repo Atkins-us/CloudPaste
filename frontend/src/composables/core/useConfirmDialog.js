@@ -13,6 +13,9 @@ export function useConfirmDialog() {
     isOpen: false,
     title: "",
     message: "",
+    detail: "",
+    items: [],
+    itemsTotal: 0,
     confirmText: "",
     cancelText: "",
     confirmType: "primary",
@@ -32,6 +35,9 @@ export function useConfirmDialog() {
    * @param {Object} options - 对话框选项
    * @param {string} options.title - 标题（必需）
    * @param {string} [options.message] - 消息内容
+   * @param {string} [options.detail] - 单个操作对象名称（长名截断 + tooltip）
+   * @param {string[]} [options.items] - 批量操作对象名称（前几项）
+   * @param {number} [options.itemsTotal] - 批量总数（超过 items 时显示“等共 N 项”）
    * @param {string} [options.confirmText] - 确认按钮文本
    * @param {string} [options.cancelText] - 取消按钮文本
    * @param {'primary'|'danger'|'warning'} [options.confirmType='primary'] - 确认按钮类型
@@ -50,6 +56,9 @@ export function useConfirmDialog() {
       dialogState.isOpen = true;
       dialogState.title = options.title || "";
       dialogState.message = options.message || "";
+      dialogState.detail = options.detail || "";
+      dialogState.items = Array.isArray(options.items) ? options.items : [];
+      dialogState.itemsTotal = typeof options.itemsTotal === "number" ? options.itemsTotal : dialogState.items.length;
       dialogState.confirmText = options.confirmText || "";
       dialogState.cancelText = options.cancelText || "";
       dialogState.confirmType = options.confirmType || "primary";
@@ -136,10 +145,10 @@ export function useConfirmDialog() {
  * @param {any} [options.t] - i18n 的 t（可选）
  * @param {any} [options.darkMode] - ref 或 boolean（可选）
  * @param {(ctx: {confirmType?: string, title?: string, message?: string}) => string} [options.getConfirmText]
- * @returns {(payload: {title: string, message?: string, confirmType?: 'primary'|'danger'|'warning', confirmText?: string}) => Promise<boolean>}
+ * @returns {(payload: {title: string, message?: string, detail?: string, items?: string[], itemsTotal?: number, confirmType?: 'primary'|'danger'|'warning', confirmText?: string}) => Promise<boolean>}
  */
 export function createConfirmFn(confirm, { t, darkMode, getConfirmText } = {}) {
-  return async ({ title, message, confirmType, confirmText }) => {
+  return async ({ title, message, detail, items, itemsTotal, confirmType, confirmText }) => {
     const resolvedDarkMode = typeof darkMode === "object" && darkMode ? !!darkMode.value : !!darkMode;
     const resolvedConfirmType = confirmType || "primary";
 
@@ -157,6 +166,9 @@ export function createConfirmFn(confirm, { t, darkMode, getConfirmText } = {}) {
     return await confirm({
       title,
       message,
+      detail,
+      items,
+      itemsTotal,
       confirmType: resolvedConfirmType,
       confirmText: resolvedConfirmText,
       darkMode: resolvedDarkMode,
@@ -166,32 +178,41 @@ export function createConfirmFn(confirm, { t, darkMode, getConfirmText } = {}) {
 
 /**
  * 快捷方法：创建删除确认对话框选项
+ * 文案走 i18n：调用方须传 options.t（vue-i18n 的 t）；未传时退化为英文兜底，不硬编码中文。
  * @param {string} itemName - 要删除的项目名称
- * @param {Object} [options] - 额外选项
+ * @param {Object} [options] - 额外选项（t/title/message/confirmText/detail 等）
  * @returns {Object} 对话框选项
  */
 export function createDeleteConfirmOptions(itemName, options = {}) {
+  const { t, ...rest } = options;
+  const tr = (key, params, fallback) => (typeof t === "function" ? t(key, params) : fallback);
   return {
-    title: options.title || "确认删除",
-    message: options.message || `确定要删除 "${itemName}" 吗？此操作不可撤销。`,
+    title: rest.title || tr("common.dialogs.deleteTitle", {}, "Confirm Delete"),
+    message: rest.message || tr("common.dialogs.deleteItem", { name: `"${itemName}"` }, `Are you sure you want to delete "${itemName}"? This action cannot be undone.`),
+    detail: rest.detail ?? itemName,
     confirmType: "danger",
-    confirmText: options.confirmText || "删除",
-    ...options,
+    confirmText: rest.confirmText || tr("common.dialogs.deleteButton", {}, "Delete"),
+    ...rest,
   };
 }
 
 /**
  * 快捷方法：创建批量删除确认对话框选项
+ * 文案走 i18n：调用方须传 options.t；options.items 传前几项名称、itemsTotal 传总数。
  * @param {number} count - 要删除的项目数量
- * @param {Object} [options] - 额外选项
+ * @param {Object} [options] - 额外选项（t/title/message/confirmText/items/itemsTotal 等）
  * @returns {Object} 对话框选项
  */
 export function createBatchDeleteConfirmOptions(count, options = {}) {
+  const { t, ...rest } = options;
+  const tr = (key, params, fallback) => (typeof t === "function" ? t(key, params) : fallback);
   return {
-    title: options.title || "确认批量删除",
-    message: options.message || `确定要删除选中的 ${count} 项吗？此操作不可撤销。`,
+    title: rest.title || tr("common.dialogs.deleteTitle", {}, "Confirm Delete"),
+    message: rest.message || tr("common.dialogs.deleteMultiple", { count }, `Are you sure you want to delete ${count} selected items? This action cannot be undone.`),
+    items: rest.items || [],
+    itemsTotal: rest.itemsTotal ?? count,
     confirmType: "danger",
-    confirmText: options.confirmText || `删除 (${count})`,
-    ...options,
+    confirmText: rest.confirmText || tr("common.dialogs.deleteMultipleButton", { count }, `Delete ${count} selected items`),
+    ...rest,
   };
 }

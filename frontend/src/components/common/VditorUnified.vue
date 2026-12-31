@@ -228,6 +228,49 @@ const onToolbarClickCapture = (e) => {
   }
 };
 
+// 退出全屏：复用 Vditor 全屏按钮自身的切换逻辑（图标、body overflow、zIndex 一并还原），
+// 避免手工摘 class 与 Vditor 内部状态不一致。
+let lastEscHandledAt = 0;
+const exitFullscreen = () => {
+  const container = document.getElementById(vditorId);
+  const vditorEl = container?.querySelector(".vditor--fullscreen");
+  if (!vditorEl) return false;
+  const btn = vditorEl.querySelector('.vditor-toolbar button[data-type="fullscreen"]');
+  if (btn) {
+    btn.click();
+  } else {
+    vditorEl.classList.remove("vditor--fullscreen");
+    vditorEl.style.zIndex = "";
+    document.body.style.overflow = "";
+  }
+  return true;
+};
+
+// Esc 处理：下拉/表情/标题等面板开着时先关面板，再按一次才退出全屏。
+const handleEsc = () => {
+  const container = document.getElementById(vditorId);
+  if (!container) return;
+  const openPanels = [...container.querySelectorAll(".vditor-panel")].filter((el) => el.style.display !== "none" && el.offsetParent !== null);
+  if (openPanels.length) {
+    openPanels.forEach((el) => (el.style.display = "none"));
+    lastEscHandledAt = Date.now();
+    return;
+  }
+  if (exitFullscreen()) lastEscHandledAt = Date.now();
+};
+
+// Vditor 的 options.esc 只在编辑区获焦时触发；焦点在工具栏按钮上时靠此监听兜底。
+// 与 options.esc 同一次按键会先后触发，用时间戳去重，避免关面板后同按退出全屏。
+const onWindowKeydown = (e) => {
+  if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+  if (dialogState.isOpen) return;
+  if (Date.now() - lastEscHandledAt < 80) return;
+  const container = document.getElementById(vditorId);
+  if (!container?.querySelector(".vditor--fullscreen")) return;
+  if (e.target !== document.body && !container.contains(e.target)) return;
+  handleEsc();
+};
+
 // 获取编辑器配置
 const getEditorConfig = () => {
   // 编辑器主题：只有 "classic" 和 "dark"
@@ -431,6 +474,10 @@ const getEditorConfig = () => {
             return name.replace(/\W/g, "");
           },
         },
+    // Esc 退出全屏（面板开着时先关面板，见 handleEsc）
+    esc: () => {
+      handleEsc();
+    },
     after: () => {
       enhanceToolbar();
       emit("editor-ready", editor);
@@ -672,6 +719,7 @@ watch(
 
 // 组件挂载
 onMounted(async () => {
+  window.addEventListener("keydown", onWindowKeydown);
   if (!props.isPlainTextMode) {
     await nextTick();
 
@@ -704,6 +752,7 @@ onMounted(async () => {
 
 // 组件卸载
 onUnmounted(() => {
+  window.removeEventListener("keydown", onWindowKeydown);
   isUnmounted = true;
   if (!props.isPlainTextMode && editor) {
     try {
@@ -777,10 +826,15 @@ textarea.bg-gray-800 {
   background: v-bind('props.darkMode ? "transparent" : ""') !important;
 }
 
-/* Vditor 玻璃化：工具栏胶囊 + 编辑区融入主题 */
-.vditor-editor-wrapper{border-radius:24px;overflow:hidden;border:1px solid var(--cp-border);background:radial-gradient(100% 40% at 50% 0%,var(--cp-glow-a),transparent 62%),var(--cp-surface);backdrop-filter:blur(22px) saturate(1.5);box-shadow:var(--cp-elev-1)}
-:deep(.vditor){background:transparent !important;border:none !important;color:var(--cp-text)}
-:deep(.vditor-toolbar){background:color-mix(in srgb,var(--cp-glow-a) 26%,transparent) !important;border-bottom:1px solid var(--cp-border-soft) !important;padding:8px 10px !important;backdrop-filter:blur(16px)}
+/* Vditor 玻璃化：工具栏胶囊 + 编辑区融入主题。
+   wrapper 与工具栏禁止 backdrop-filter：前者会为 fixed 全屏建立 containing block
+   使其锚在卡片，后者形成层叠上下文使下拉/表情/标题面板被预览区盖住。
+   玻璃观感由半透明背景色 + 边框 + 阴影保留；工具栏抬升层级保证面板在预览区之上。 */
+.vditor-editor-wrapper{border-radius:24px;overflow:hidden;border:1px solid var(--cp-border);background:radial-gradient(100% 40% at 50% 0%,var(--cp-glow-a),transparent 62%),var(--cp-surface);box-shadow:var(--cp-elev-1)}
+:deep(.vditor){background:transparent !important;border:none !important;color:var(--cp-text);overflow:visible !important}
+:deep(.vditor-toolbar){position:relative;z-index:30;background:color-mix(in srgb,var(--cp-glow-a) 26%,var(--cp-surface)) !important;border-bottom:1px solid var(--cp-border-soft) !important;padding:8px 10px !important}
+:deep(.vditor-content){position:relative;z-index:1}
+:deep(.vditor-panel){z-index:40 !important;background:var(--cp-popover-bg,var(--cp-surface)) !important;border:1px solid var(--cp-border) !important;box-shadow:var(--cp-elev-2) !important;color:var(--cp-text)}
 :deep(.vditor-toolbar__item .vditor-tooltipped){border-radius:12px !important;background:var(--cp-track);border:1px solid var(--cp-border-soft);margin:2px;transition:background .25s var(--cp-ease),transform .25s var(--cp-ease)}
 :deep(.vditor-toolbar__item .vditor-tooltipped:hover){background:var(--cp-brand-grad);transform:translateY(-1px)}
 :deep(.vditor-toolbar__item svg){color:var(--cp-text)}

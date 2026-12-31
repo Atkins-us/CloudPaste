@@ -51,6 +51,9 @@ export function usePasteManagement(options = {}) {
   const qrCodeDataURL = ref("");
   const qrCodeSlug = ref("");
 
+  // 首帧防闪空：首次加载完成前视图按 loading 显骨架（参照仪表盘 hasLoaded 做法）
+  const hasLoaded = ref(false);
+
   const copiedTexts = reactive(/** @type {Record<string, boolean>} */ ({}));
   const copiedRawTexts = reactive(/** @type {Record<string, boolean>} */ ({}));
 
@@ -65,21 +68,25 @@ export function usePasteManagement(options = {}) {
    * @returns {Promise<void>}
    */
   const loadPastes = async () => {
-    return base.withLoading(async () => {
-      try {
-        const { items, pagination } = await pasteService.getPastes({
-          limit: base.pagination.limit,
-          offset: base.pagination.offset,
-        });
+    try {
+      return await base.withLoading(async () => {
+        try {
+          const { items, pagination } = await pasteService.getPastes({
+            limit: base.pagination.limit,
+            offset: base.pagination.offset,
+          });
 
-        pastes.value = items;
-        base.updatePagination(pagination, "offset");
-        base.updateLastRefreshTime();
-      } catch (err) {
-        pastes.value = [];
-        throw err;
-      }
-    });
+          pastes.value = items;
+          base.updatePagination(pagination, "offset");
+          base.updateLastRefreshTime();
+        } catch (err) {
+          pastes.value = [];
+          throw err;
+        }
+      });
+    } finally {
+      hasLoaded.value = true;
+    }
   };
 
   /**
@@ -101,10 +108,15 @@ export function usePasteManagement(options = {}) {
       return;
     }
 
+    // 按 ID 回查当前列表带出标题（各视图只 emit id），无标题退 remark/slug/未命名
+    const target = pastes.value.find((item) => String(item.id) === String(pasteId));
+    const displayName = target?.title || target?.remark || target?.slug || t("common.dialogs.untitledPaste");
     const confirmed = await confirmFn({
       title: t("common.dialogs.deleteTitle"),
-      message: t("common.dialogs.deleteItem", { name: t("paste.item", "该文本") }),
+      message: t("common.dialogs.deletePaste"),
+      detail: displayName,
       confirmType: "danger",
+      confirmText: t("common.dialogs.deletePasteButton"),
     });
 
     if (!confirmed) {
@@ -128,10 +140,18 @@ export function usePasteManagement(options = {}) {
       return;
     }
 
+    // 按 ID 回查名称，列前 5 项 + 总数
+    const selectedIds = new Set(base.selectedItems.value.map(String));
+    const names = pastes.value
+      .filter((item) => selectedIds.has(String(item.id)))
+      .map((item) => item.title || item.remark || item.slug || t("common.dialogs.untitledPaste"));
     const confirmed = await confirmFn({
       title: t("common.dialogs.deleteTitle"),
       message: t("common.dialogs.deleteMultiple", { count: selectedCount }),
+      items: names.slice(0, 5),
+      itemsTotal: selectedCount,
       confirmType: "danger",
+      confirmText: t("common.dialogs.deleteMultipleButton", { count: selectedCount }),
     });
 
     if (!confirmed) {
@@ -597,6 +617,7 @@ export function usePasteManagement(options = {}) {
     searchLoading,
 
     // 文本管理状态
+    hasLoaded,
     pastes,
     previewPaste,
     editingPaste,

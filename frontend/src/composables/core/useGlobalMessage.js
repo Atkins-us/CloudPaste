@@ -64,13 +64,33 @@ function createMessageState() {
     }
   };
 
+  // 带键通道句柄：同 key 同时最多一条，新消息先关闭上一条再推（不排队、不堆叠）
+  const keyedHandles = new Map();
+
+  const closeKeyed = (key) => {
+    const handle = keyedHandles.get(key);
+    if (handle) {
+      keyedHandles.delete(key);
+      try {
+        handle.destroy ? handle.destroy() : handle.clear?.();
+      } catch {
+        // 已被用户手动关闭/自动消失时忽略
+      }
+    }
+  };
+
   /**
    * 显示消息
    * @param {string} type - 消息类型 ('success', 'error', 'warning', 'info')
    * @param {string} content - 消息内容
-   * @param {number} [duration] - 显示时长（毫秒），不传则按类型使用推荐默认值
+   * @param {number} [duration] - 显示时长（毫秒），不传则按类型使用推荐默认值；0 表示常驻直到被替换/关闭
+   * @param {Object} [options]
+   * @param {string} [options.key] - 带键通道（如 "create-share"）：同 key 新消息替换上一条，
+   *   绕开 Notivue limit/enqueue 排队——上一条先 destroy 释放名额，新条立即显示最新结果
    */
-  const showMessage = (type, content, duration) => {
+  const showMessage = (type, content, duration, options = {}) => {
+    const key = options?.key || null;
+    if (key) closeKeyed(key);
     const finalDuration = resolveDurationByType(type, duration);
 
     // 清除之前的定时器，确保新消息优先展示
@@ -83,27 +103,39 @@ function createMessageState() {
       timestamp: Date.now(),
     };
 
-    // Notivue 渲染（全局提示）
+    // Notivue 渲染（全局提示）；pauseOnHover 已在 main.js 全局开启，关闭按钮为 Notivue 默认
     const notivueOptions = {
       message: content,
       duration: finalDuration > 0 ? finalDuration : Infinity,
     };
+    if (key) {
+      // 带键通道不排队：跳过 limit:4/enqueue:true 的队列，立即显示最新结果
+      notivueOptions.skipQueue = true;
+      const forget = () => {
+        // 仅当句柄仍是本条时才移除，避免误删已替换的新条
+        if (keyedHandles.get(key) === handle) keyedHandles.delete(key);
+      };
+      notivueOptions.onAutoClear = forget;
+      notivueOptions.onManualClear = forget;
+    }
 
+    let handle;
     switch (type) {
       case "success":
-        push.success(notivueOptions);
+        handle = push.success(notivueOptions);
         break;
       case "error":
-        push.error(notivueOptions);
+        handle = push.error(notivueOptions);
         break;
       case "warning":
-        push.warning(notivueOptions);
+        handle = push.warning(notivueOptions);
         break;
       case "info":
       default:
-        push.info(notivueOptions);
+        handle = push.info(notivueOptions);
         break;
     }
+    if (key && handle) keyedHandles.set(key, handle);
 
     // 自动清除"兼容状态"（Notivue 自己会自动关闭提示，这里只清理 message.value）
     if (finalDuration > 0) {
@@ -118,37 +150,41 @@ function createMessageState() {
   const clearMessage = () => {
     stopAutoClear();
     message.value = null;
+    keyedHandles.clear();
     push.clearAll();
   };
+
+  /** 关闭指定带键通道的当前提示（如有） */
+  const clearKeyedMessage = (key) => closeKeyed(key);
 
   // ===== 便捷方法 =====
 
   /**
    * 显示成功消息
    */
-  const showSuccess = (content, duration) => {
-    showMessage("success", content, duration);
+  const showSuccess = (content, duration, options) => {
+    showMessage("success", content, duration, options);
   };
 
   /**
    * 显示错误消息
    */
-  const showError = (content, duration) => {
-    showMessage("error", content, duration);
+  const showError = (content, duration, options) => {
+    showMessage("error", content, duration, options);
   };
 
   /**
    * 显示警告消息
    */
-  const showWarning = (content, duration) => {
-    showMessage("warning", content, duration);
+  const showWarning = (content, duration, options) => {
+    showMessage("warning", content, duration, options);
   };
 
   /**
    * 显示信息消息
    */
-  const showInfo = (content, duration) => {
-    showMessage("info", content, duration);
+  const showInfo = (content, duration, options) => {
+    showMessage("info", content, duration, options);
   };
 
   return {
@@ -163,6 +199,7 @@ function createMessageState() {
     // 核心方法
     showMessage,
     clearMessage,
+    clearKeyedMessage,
 
     // 便捷方法
     showSuccess,

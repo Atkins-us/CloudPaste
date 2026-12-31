@@ -65,6 +65,13 @@ export default {
       deleteItem: "确定要删除{name}吗？此操作不可恢复。",
       deleteMultiple: "确定要删除选中的 {count} 项吗？此操作不可恢复。",
       deleteButton: "删除",
+      deleteFile: "确定要删除该文件吗？此操作不可恢复。",
+      deletePaste: "确定要删除该文本吗？此操作不可恢复。",
+      deleteFileButton: "删除该文件",
+      deletePasteButton: "删除该文本",
+      deleteMultipleButton: "删除选中的 {count} 项",
+      andMoreItems: "等共 {count} 项",
+      untitledPaste: "未命名文本",
       // 通用警告对话框
       warningTitle: "警告",
       // 通用清理对话框

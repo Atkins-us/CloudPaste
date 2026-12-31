@@ -339,10 +339,20 @@ html[data-cp-perf="lite"] .cp-skeleton{animation-duration:1.6s!important}
 .mx-context-menu,.context-menu,.lang-menu{z-index:180 !important}
 select{color-scheme:light dark}
 
-/* 编辑器全屏：脱离容器高度/裁切，Esc 由 Vditor 自带处理，按钮可再点退出 */
+/* 编辑器全屏：脱离容器高度/裁切，Esc 由 VditorUnified 的 options.esc 处理，按钮可再点退出。
+   全屏期间中和所有已知祖先链上的 containing-block 制造者（backdrop-filter/filter/transform/
+   will-change/contain），覆盖首页编辑器、文本查看编辑、后台站点设置（admin-panel）三处挂载；
+   只在全屏期间生效，退出即恢复玻璃观感。transform 用 !important 压过入场动画的填充帧，
+   不摘 animation 本身，避免退出全屏时入场动画重播闪烁。 */
 .vditor--fullscreen{position:fixed !important;inset:0 !important;width:100vw !important;height:100dvh !important;max-height:none !important;z-index:300 !important;border-radius:0 !important;background:var(--cp-bg)}
 .vditor--fullscreen .vditor-content{height:calc(100dvh - 42px) !important}
 .vditor-editor-wrapper:has(.vditor--fullscreen){overflow:visible !important}
+body:has(.vditor--fullscreen) :is(.shell-main,.shell-view,.editor-container,.editor-card,.editor-wrapper,.vditor-editor-wrapper,.paste-view-editor-wrapper,.paste-view-editor,.admin-shell,.admin-main,.admin-stage,.admin-column,.admin-panel,.admin-panel-inner){
+  backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
+  filter:none !important;transform:none !important;will-change:auto !important;contain:none !important;
+}
+/* 后台主区自带 z-40 层叠上下文，全屏期间抬到顶栏（z-120）之上，否则站点设置全屏被顶栏压住 */
+body:has(.vditor--fullscreen) .admin-main{z-index:310 !important}
 .vditor-toolbar{overflow:visible !important;flex-wrap:wrap}
 .vditor-panel{max-height:min(60dvh,420px);overflow-y:auto;z-index:290 !important}
 

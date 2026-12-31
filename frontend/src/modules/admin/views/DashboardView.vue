@@ -42,6 +42,8 @@ const statsData = ref({
   storages: [],
   lastWeekPastes: [],
   lastWeekFiles: [],
+  // 本周（Asia/Shanghai 周一至周日）7 桶日期字符串 YYYY-MM-DD，后端返回时优先用它对齐
+  weekDates: [],
 });
 
 // 缓存统计数据
@@ -149,19 +151,39 @@ const chartType = ref("bar"); // 'bar' 或 'line'
 // 导入统一的时间处理工具
 import { formatCurrentTime, getUserLocale } from "@/utils/timeUtils.js";
 
-// 图表日期标签
-const dateLabels = computed(() => {
-  // 获取过去7天的日期
-  const dates = [];
-  for (let i = 6; i >= 0; i--) {
-    const date = new Date();
-    date.setDate(date.getDate() - i);
-    // 使用 Intl.DateTimeFormat 确保正确的本地化
-        const locale = getUserLocale();
-    dates.push(new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(date));
-  }
-  return dates;
+// 本周日期（Asia/Shanghai 自然周周一至周日）：后端返回 weekDates 时以它为准，
+// 否则按上海时区今天推算本周一，与后端 7 桶口径对齐
+const shanghaiWeekDates = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const get = (type) => Number(parts.find((part) => part.type === type)?.value);
+  const todayUtc = Date.UTC(get("year"), get("month") - 1, get("day"));
+  const dow = new Date(todayUtc).getUTCDay(); // 0=周日
+  const mondayUtc = todayUtc - ((dow + 6) % 7) * 86400000;
+  return Array.from({ length: 7 }, (_, i) => new Date(mondayUtc + i * 86400000).toISOString().slice(0, 10));
+};
+
+const weekDates = computed(() => {
+  const fromBackend = statsData.value.weekDates;
+  return Array.isArray(fromBackend) && fromBackend.length === 7 && fromBackend.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) ? fromBackend : shanghaiWeekDates();
 });
+
+// 图表日期标签：周一至周日（星期 + 月/日，上海时区）
+const dateLabels = computed(() => {
+  const locale = getUserLocale();
+  const fmt = new Intl.DateTimeFormat(locale, { timeZone: "Asia/Shanghai", weekday: "short", month: "short", day: "numeric" });
+  return weekDates.value.map((d) => fmt.format(new Date(`${d}T12:00:00+08:00`)));
+});
+
+// 周桶计数防御性归一：元素可为数字或 {count|value|pastes|files|pasteCount|fileCount}，补齐/截断到 7
+const normalizeWeekCounts = (raw, keys) => {
+  const arr = Array.isArray(raw) ? raw : [];
+  return Array.from({ length: 7 }, (_, i) => {
+    const item = arr[i];
+    const value = typeof item === "number" ? item : keys.reduce((found, key) => (found === undefined && item && typeof item === "object" ? item[key] : found), undefined);
+    const num = Number(value);
+    return Number.isFinite(num) ? num : 0;
+  });
+};
 
 // Chart.js图表配置
 const chartData = computed(() => {
@@ -173,7 +195,7 @@ const chartData = computed(() => {
         backgroundColor: props.darkMode ? "rgba(59, 130, 246, 0.7)" : "rgba(37, 99, 235, 0.7)",
         borderColor: props.darkMode ? "rgba(59, 130, 246, 1)" : "rgba(37, 99, 235, 1)",
         borderWidth: 1,
-        data: statsData.value.lastWeekPastes,
+        data: normalizeWeekCounts(statsData.value.lastWeekPastes, ["count", "value", "pastes", "pasteCount"]),
         borderRadius: 4,
       },
       {
@@ -181,7 +203,7 @@ const chartData = computed(() => {
         backgroundColor: props.darkMode ? "rgba(16, 185, 129, 0.7)" : "rgba(5, 150, 105, 0.7)",
         borderColor: props.darkMode ? "rgba(16, 185, 129, 1)" : "rgba(5, 150, 105, 1)",
         borderWidth: 1,
-        data: statsData.value.lastWeekFiles,
+        data: normalizeWeekCounts(statsData.value.lastWeekFiles, ["count", "value", "files", "fileCount"]),
         borderRadius: 4,
       },
     ],
@@ -239,7 +261,7 @@ const chartOptions = computed(() => {
           footer: function (tooltipItems) {
             // 获取当前日期的总活动数
             const dataIndex = tooltipItems[0].dataIndex;
-            const totalThisDay = statsData.value.lastWeekPastes[dataIndex] + statsData.value.lastWeekFiles[dataIndex];
+            const totalThisDay = (Number(statsData.value.lastWeekPastes[dataIndex]) || 0) + (Number(statsData.value.lastWeekFiles[dataIndex]) || 0);
             return `${t("admin.dashboard.activityOverview")}: ${totalThisDay} ${t("admin.dashboard.items")}`;
           },
         },
@@ -507,12 +529,12 @@ const toggleChartType = () => {
 
 // 计算总共文本分享数量
 const totalWeekPastes = computed(() => {
-  return statsData.value.lastWeekPastes.reduce((sum, current) => sum + current, 0);
+  return normalizeWeekCounts(statsData.value.lastWeekPastes, ["count", "value", "pastes", "pasteCount"]).reduce((sum, current) => sum + current, 0);
 });
 
 // 计算总共文件上传数量
 const totalWeekFiles = computed(() => {
-  return statsData.value.lastWeekFiles.reduce((sum, current) => sum + current, 0);
+  return normalizeWeekCounts(statsData.value.lastWeekFiles, ["count", "value", "files", "fileCount"]).reduce((sum, current) => sum + current, 0);
 });
 
 // 获取每日最高值
@@ -645,8 +667,17 @@ const fetchDashboardStats = async () => {
         totalStorageConfigs: Number.isFinite(data.totalStorageConfigs) ? data.totalStorageConfigs : 0,
         totalStorageUsed: Number.isFinite(data.totalStorageUsed) ? data.totalStorageUsed : 0,
         storages,
-        lastWeekPastes: Array.isArray(data.lastWeekPastes) ? data.lastWeekPastes : [],
-        lastWeekFiles: Array.isArray(data.lastWeekFiles) ? data.lastWeekFiles : [],
+        ...(() => {
+          // 防御性解析：兼容 {lastWeekPastes:[7 数字], lastWeekFiles:[7 数字], weekDates:[7 日期]}
+          // 与 {weeklyActivity:[{date, pastes, files} x7]} 等桶数组形态（周一至周日、上海日期）
+          const buckets = [data.weeklyActivity, data.weekActivity, data.weekly, data.lastWeek].find((v) => Array.isArray(v) && v.length && typeof v[0] === "object");
+          const dates = [data.weekDates, data.lastWeekDates, data.weeklyDates].find((v) => Array.isArray(v) && v.length === 7);
+          return {
+            lastWeekPastes: normalizeWeekCounts(buckets || data.lastWeekPastes, ["pastes", "pasteCount", "count", "value"]),
+            lastWeekFiles: normalizeWeekCounts(buckets || data.lastWeekFiles, ["files", "fileCount", "count", "value"]),
+            weekDates: dates || (buckets ? buckets.map((b) => b.date || b.day || "").filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : []),
+          };
+        })(),
       };
     };
 
@@ -1317,7 +1348,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
                   {{ t("admin.dashboard.weeklyPastes") }}
                 </p>
                 <p class="text-lg font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">
-                  {{ totalWeekPastes }}
+                  <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:44px;height:24px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ totalWeekPastes }}</span>
                 </p>
               </div>
             </div>
@@ -1333,7 +1364,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
                   {{ t("admin.dashboard.weeklyFiles") }}
                 </p>
                 <p class="text-lg font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">
-                  {{ totalWeekFiles }}
+                  <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:44px;height:24px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ totalWeekFiles }}</span>
                 </p>
               </div>
             </div>
@@ -1349,7 +1380,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
                   {{ t("admin.dashboard.mostActiveDate") }}
                 </p>
                 <p class="text-lg font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">
-                  {{ dateLabels[weeklyMaxValues.maxDay] }}
+                  <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:84px;height:24px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ dateLabels[weeklyMaxValues.maxDay] }}</span>
                 </p>
               </div>
             </div>
@@ -1364,15 +1395,16 @@ useEventListener(window, "languageChanged", handleLanguageChange);
                 <p class="text-xs font-medium" :class="darkMode ? 'text-yellow-200' : 'text-yellow-700'">
                   {{ t("admin.dashboard.highestDailyActivity") }}
                 </p>
-                <p class="text-lg font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">{{ hasLoaded && Number.isFinite(weeklyMaxValues.maxValue) ? weeklyMaxValues.maxValue : 0 }} {{ t("admin.dashboard.items") }}</p>
+                <p class="text-lg font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'"><span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:64px;height:24px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ Number.isFinite(weeklyMaxValues.maxValue) ? weeklyMaxValues.maxValue : 0 }} {{ t("admin.dashboard.items") }}</span></p>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Chart.js图表 -->
+        <!-- Chart.js图表：加载完成前骨架占位，不闪 0 值柱 -->
         <div class="h-60 sm:h-68 md:h-72">
-          <Bar v-if="chartType === 'bar'" :data="chartData" :options="chartOptions" />
+          <div v-if="!hasLoaded" class="cp-skeleton h-full" aria-hidden="true"></div>
+          <Bar v-else-if="chartType === 'bar'" :data="chartData" :options="chartOptions" />
           <Line v-else :data="chartData" :options="chartOptions" />
         </div>
       </div>

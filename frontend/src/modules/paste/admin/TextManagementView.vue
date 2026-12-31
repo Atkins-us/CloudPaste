@@ -45,6 +45,7 @@ const {
   // 状态
   loading,
   error,
+  hasLoaded,
   selectedItems: selectedPastes,
   lastRefreshTime,
   pagination,
@@ -217,9 +218,11 @@ onMounted(() => {
             :dark-mode="darkMode"
             :pastes="pastes"
             :selectedPastes="selectedPastes"
-            :loading="loading || searchLoading"
+            :loading="loading || searchLoading || !hasLoaded"
+            :error="error"
             :copiedTexts="copiedTexts"
             :copiedRawTexts="copiedRawTexts"
+            @retry="refreshPastes"
             @toggle-select-all="toggleSelectAll"
             @toggle-select-item="toggleSelectItem"
             @view="goToViewPage"
@@ -239,7 +242,7 @@ onMounted(() => {
             :dark-mode="darkMode"
             :pastes="pastes"
             :selectedPastes="selectedPastes"
-            :loading="loading || searchLoading"
+            :loading="loading || searchLoading || !hasLoaded"
             :copiedTexts="copiedTexts"
             :copiedRawTexts="copiedRawTexts"
             @toggle-select-all="toggleSelectAll"
@@ -261,7 +264,7 @@ onMounted(() => {
             :dark-mode="darkMode"
             :pastes="pastes"
             :selectedPastes="selectedPastes"
-            :loading="loading"
+            :loading="loading || !hasLoaded"
             :copiedTexts="copiedTexts"
             :copiedRawTexts="copiedRawTexts"
             @toggle-select-item="toggleSelectItem"
@@ -281,7 +284,7 @@ onMounted(() => {
             :dark-mode="darkMode"
             :pastes="pastes"
             :selectedPastes="selectedPastes"
-            :loading="loading || searchLoading"
+            :loading="loading || searchLoading || !hasLoaded"
             :copiedTexts="copiedTexts"
             :copiedRawTexts="copiedRawTexts"
             @toggle-select-all="toggleSelectAll"

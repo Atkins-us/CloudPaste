@@ -7,7 +7,6 @@ export interface Paste {
   title?: string | null;
   remark?: string;
   hasPassword?: boolean;
-  plain_password?: string | null;
   requiresPassword?: boolean;
   views?: number;
   max_views?: number | null;

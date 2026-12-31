@@ -89,8 +89,10 @@ export function useFileManagement(userType = "admin", { confirmFn } = {}) {
   const handleFileDelete = async (file) => {
     const confirmed = await confirmFn({
       title: t("common.dialogs.deleteTitle"),
-      message: t("common.dialogs.deleteItem", { name: `"${file.filename}"` }),
+      message: t("common.dialogs.deleteFile"),
+      detail: file.filename || file.slug || "",
       confirmType: "danger",
+      confirmText: t("common.dialogs.deleteFileButton"),
     });
 
     if (!confirmed) {
@@ -115,10 +117,18 @@ export function useFileManagement(userType = "admin", { confirmFn } = {}) {
       return;
     }
 
+    // 按 ID 回查当前列表文件名，列前 5 项 + 总数
+    const selectedIds = new Set(base.selectedItems.value.map(String));
+    const names = (files.value || [])
+      .filter((item) => selectedIds.has(String(item.id)))
+      .map((item) => item.filename || item.slug || String(item.id));
     const confirmed = await confirmFn({
       title: t("common.dialogs.deleteTitle"),
       message: t("common.dialogs.deleteMultiple", { count: selectedCount }),
+      items: names.slice(0, 5),
+      itemsTotal: selectedCount,
       confirmType: "danger",
+      confirmText: t("common.dialogs.deleteMultipleButton", { count: selectedCount }),
     });
 
     if (!confirmed) {

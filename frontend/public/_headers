@@ -1,5 +1,18 @@
 # Cloudflare Pages 响应头配置
 
+# 全站安全响应头
+# CSP 先 Report-Only 观察：容纳现有资源来源——同源 Vditor/静态资源、index.html 内联
+# config 加载脚本、Markdown/预览外链图片与媒体、跨源后端 API 与 S3/Drive/Telegram
+# 直传直链（connect-src https:）、Office 在线预览 iframe、blob: Worker/预览对象。
+# 观察无误报后再收紧并转正式 Content-Security-Policy。
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(self), display-capture=(self)
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data: https:; connect-src 'self' https: http: ws: wss:; worker-src 'self' blob:; frame-src 'self' blob: data: https: http:; object-src 'self' blob: data:; base-uri 'self'; form-action 'self' https:; frame-ancestors 'self'
+
 /sw.js
   Cache-Control: no-cache, no-store, must-revalidate
   Pragma: no-cache

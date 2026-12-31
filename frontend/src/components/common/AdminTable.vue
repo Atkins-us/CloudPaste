@@ -24,8 +24,23 @@
             </th>
           </tr>
         </thead>
-        <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-          <tr v-if="props.data.length === 0">
+        <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700" :aria-busy="props.loading ? 'true' : undefined">
+          <!-- 加载中且无数据：骨架行，不闪假空状态 -->
+          <template v-if="props.loading && props.data.length === 0">
+            <tr v-for="n in 5" :key="`skeleton-${n}`" aria-hidden="true">
+              <td v-for="col in table.getAllColumns()" :key="col.id" class="px-3 py-4">
+                <span class="cp-skeleton block" style="height:16px"></span>
+              </td>
+            </tr>
+          </template>
+          <!-- 加载失败且无数据：错误态 + 重试，与真空区分 -->
+          <tr v-else-if="props.error && props.data.length === 0">
+            <td class="px-3 py-8 text-sm text-center" :colspan="table.getAllColumns().length">
+              <p class="text-red-500 dark:text-red-400">{{ props.error }}</p>
+              <button type="button" class="cp-table-retry" @click="emit('retry')">{{ t("common.retry") }}</button>
+            </td>
+          </tr>
+          <tr v-else-if="props.data.length === 0">
             <td class="px-3 py-4 text-sm text-gray-500 dark:text-gray-400 text-center" :colspan="table.getAllColumns().length">
               {{ props.emptyText }}
             </td>
@@ -45,17 +60,29 @@
     </div>
 
     <!-- 移动端插槽 -->
-    <div class="md:hidden flex-1 overflow-auto">
-      <div v-if="props.data.length === 0" class="text-center py-8 text-gray-500 dark:text-gray-400">
-        {{ props.emptyText }}
+    <div class="md:hidden flex-1 overflow-auto" :aria-busy="props.loading ? 'true' : undefined">
+      <div v-if="props.loading && props.data.length === 0" class="p-4 grid gap-3" aria-hidden="true">
+        <span v-for="n in 4" :key="`m-skeleton-${n}`" class="cp-skeleton block" style="height:64px"></span>
       </div>
-      <slot name="mobile" :data="props.data" />
+      <div v-else-if="props.error && props.data.length === 0" class="text-center py-8">
+        <p class="text-sm text-red-500 dark:text-red-400">{{ props.error }}</p>
+        <button type="button" class="cp-table-retry" @click="emit('retry')">{{ t("common.retry") }}</button>
+      </div>
+      <template v-else>
+        <div v-if="props.data.length === 0" class="text-center py-8 text-gray-500 dark:text-gray-400">
+          {{ props.emptyText }}
+        </div>
+        <slot name="mobile" :data="props.data" />
+      </template>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed, h } from "vue";
+import { useI18n } from "vue-i18n";
+
+const { t } = useI18n();
 import { useVueTable, getCoreRowModel, getSortedRowModel, FlexRender, createColumnHelper } from "@tanstack/vue-table";
 
 const props = defineProps({
@@ -74,6 +101,16 @@ const props = defineProps({
   emptyText: {
     type: String,
     default: "暂无数据",
+  },
+  // 加载中：无数据时显骨架而非 emptyText（默认 false，不影响既有调用方）
+  loading: {
+    type: Boolean,
+    default: false,
+  },
+  // 加载失败信息：无数据时显错误态 + 重试按钮（默认空，不影响既有调用方）
+  error: {
+    type: String,
+    default: "",
   },
   manualSorting: {
     type: Boolean,
@@ -99,7 +136,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["sort-change", "selection-change"]);
+const emit = defineEmits(["sort-change", "selection-change", "retry"]);
 
 // 创建列定义助手
 const columnHelper = createColumnHelper();
@@ -237,3 +274,15 @@ const handleSort = (column) => {
   }
 };
 </script>
+
+<style scoped>
+.cp-table-retry{
+  margin-top:.7rem;padding:.45rem 1.3rem;border-radius:999px;cursor:pointer;
+  border:1px solid color-mix(in srgb,var(--cp-border) 85%,transparent);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--cp-glow-a) 38%,transparent),color-mix(in srgb,var(--cp-surface) 85%,transparent));
+  color:var(--cp-text);font-size:.85rem;font-weight:650;
+  transition:background-color var(--cp-dur-fast,.2s) var(--cp-ease,ease),transform var(--cp-dur-fast,.2s) var(--cp-ease,ease);
+}
+.cp-table-retry:hover{transform:translateY(-1px)}
+.cp-table-retry:active{transform:scale(.97)}
+</style>

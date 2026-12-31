@@ -8,6 +8,9 @@
     :selected-items="selectedPastes"
     row-id-field="id"
     :empty-text="$t('admin.paste.table.noData')"
+    :loading="loading"
+    :error="error"
+    @retry="emit('retry')"
     @selection-change="handleSelectionChange"
   >
     <template #mobile="{ data }">
@@ -144,6 +147,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  error: {
+    type: String,
+    default: "",
+  },
   selectedPastes: {
     type: Array,
     required: true,
@@ -158,7 +165,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["toggle-select-all", "toggle-select-item", "view", "copy-link", "copy-raw-link", "preview", "edit", "delete", "show-qrcode", "toggle-visibility"]);
+const emit = defineEmits(["toggle-select-all", "toggle-select-item", "view", "copy-link", "copy-raw-link", "preview", "edit", "delete", "show-qrcode", "toggle-visibility", "retry"]);
 
 // 工具函数
 const truncateText = (text, length = 10) => {

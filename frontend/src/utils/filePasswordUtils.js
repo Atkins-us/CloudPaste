@@ -1,6 +1,7 @@
 /**
  * 统一的文件密码解析逻辑
- * 优先级：plain_password > currentPassword > URL参数 > sessionStorage
+ * 优先级：currentPassword（用户本次输入/验证后持有）> URL参数 > sessionStorage
+ * 后端不再下发明文密码，带密码分享走签名令牌/密码验证路径，此处不消费任何明文字段
  * @param {{ file?: any, slug?: string, url?: string }} options
  * @returns {string|null}
  */
@@ -13,10 +14,6 @@ const log = createLogger("FilePasswordUtils");
 export function getFilePassword(options = {}) {
   const file = options.file || {};
   const slug = options.slug || file.slug;
-
-  if (file.plain_password) {
-    return file.plain_password;
-  }
 
   if (file.currentPassword) {
     return file.currentPassword;

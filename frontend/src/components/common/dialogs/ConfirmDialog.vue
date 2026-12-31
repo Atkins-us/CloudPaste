@@ -10,6 +10,12 @@
         <p v-if="message" class="text-sm mt-1" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
           {{ message }}
         </p>
+        <!-- 对象明细：单对象 detail / 批量 items 前几项，长名截断 + title tooltip 看全名 -->
+        <div v-if="detail" class="cp-confirm-detail" :title="detail">{{ detail }}</div>
+        <ul v-if="items && items.length" class="cp-confirm-items">
+          <li v-for="(item, idx) in items" :key="idx" :title="item">{{ item }}</li>
+          <li v-if="itemsTotal > items.length" class="cp-confirm-more">{{ t("common.dialogs.andMoreItems", { count: itemsTotal }) }}</li>
+        </ul>
         <!-- 支持自定义内容插槽 -->
         <div v-if="$slots.content" class="text-sm mt-1" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">
           <slot name="content"></slot>
@@ -58,6 +64,21 @@ const props = defineProps({
   message: {
     type: String,
     default: "",
+  },
+  // 单个操作对象名称（如文件名/文本标题），长名截断显示、title 看全名
+  detail: {
+    type: String,
+    default: "",
+  },
+  // 批量操作对象名称（前几项），同上截断 + tooltip
+  items: {
+    type: Array,
+    default: () => [],
+  },
+  // 批量总数，超过 items 长度时显示“等共 N 项”
+  itemsTotal: {
+    type: Number,
+    default: 0,
   },
   confirmText: {
     type: String,
@@ -150,3 +171,17 @@ onKeyStroke("Enter", () => {
   handleConfirm();
 });
 </script>
+
+<style scoped>
+/* 对象明细：主题 token 半透明底 + 渐变过渡边，长名单行截断（title 看全名） */
+.cp-confirm-detail,.cp-confirm-items{
+  margin-top:.65rem;padding:.6rem .8rem;border-radius:var(--cp-radius-lg,14px);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--cp-glow-a) 30%,transparent),color-mix(in srgb,var(--cp-surface) 82%,transparent));
+  border:1px solid color-mix(in srgb,var(--cp-border) 80%,transparent);
+  color:var(--cp-text);font-size:.875rem;font-weight:600;
+}
+.cp-confirm-detail{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-confirm-items{list-style:none}
+.cp-confirm-items li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.14rem 0}
+.cp-confirm-items .cp-confirm-more{color:var(--cp-text-2);font-weight:500}
+</style>

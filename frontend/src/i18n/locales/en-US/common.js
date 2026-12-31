@@ -64,6 +64,13 @@ export default {
       deleteItem: "Are you sure you want to delete {name}? This action cannot be undone.",
       deleteMultiple: "Are you sure you want to delete {count} selected items? This action cannot be undone.",
       deleteButton: "Delete",
+      deleteFile: "Are you sure you want to delete this file? This action cannot be undone.",
+      deletePaste: "Are you sure you want to delete this text? This action cannot be undone.",
+      deleteFileButton: "Delete this file",
+      deletePasteButton: "Delete this text",
+      deleteMultipleButton: "Delete {count} selected items",
+      andMoreItems: "and {count} items in total",
+      untitledPaste: "Untitled text",
       // Common warning dialogs
       warningTitle: "Warning",
       // Common cleanup dialogs

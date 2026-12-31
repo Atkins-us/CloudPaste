@@ -195,22 +195,24 @@ const handleFormChange = (formData) => {
   log.debug("Form data changed:", formData);
 };
 
-const handleStatusMessage = (payload) => {
+// options.key：带键 toast 通道（同 key 替换上一条）；options.duration：展示时长（0=常驻待替换）
+const handleStatusMessage = (payload, options = {}) => {
   const message = typeof payload === "string" ? payload : payload?.message;
-  const type = typeof payload === "object" && payload?.type ? payload.type : "info";
+  const type = options.type || (typeof payload === "object" && payload?.type ? payload.type : "info");
 
   if (!message) return;
 
   savingStatus.value = message;
 
+  const toastOptions = options.key ? { key: options.key } : undefined;
   if (type === "error") {
-    showError(message);
+    showError(message, options.duration, toastOptions);
   } else if (type === "success") {
-    showSuccess(message);
+    showSuccess(message, options.duration, toastOptions);
   } else if (type === "warning") {
-    showWarning(message);
+    showWarning(message, options.duration, toastOptions);
   } else {
-    showInfo(message);
+    showInfo(message, options.duration, toastOptions);
   }
 
   stopClearSavingStatus();
@@ -342,7 +344,8 @@ const saveContent = async (formData) => {
   }
 
   isSubmitting.value = true;
-  handleStatusMessage(t("markdown.messages.creating"));
+  // 创建分享带键通道：正在创建（常驻）被成功/失败结果替换，始终只显一条最新结果
+  handleStatusMessage(t("markdown.messages.creating"), { key: "create-share", type: "info", duration: 0 });
 
   try {
     // 准备要提交的数据 - 只传递有值的字段
@@ -404,19 +407,19 @@ const saveContent = async (formData) => {
       formRef.value.resetForm();
     }
 
-    handleStatusMessage(t("markdown.messages.createSuccess"));
+    handleStatusMessage(t("markdown.messages.createSuccess"), { key: "create-share", type: "success", duration: 3500 });
   } catch (error) {
     log.error("保存失败:", error);
 
     // 根据错误消息内容进行分类处理
     if (error.message && error.message.includes("已被占用")) {
-      handleStatusMessage(t("markdown.messages.linkOccupied"));
+      handleStatusMessage(t("markdown.messages.linkOccupied"), { key: "create-share", type: "error", duration: 4000 });
     } else if (error.message && error.message.includes("权限")) {
-      handleStatusMessage(t("common.noPermission"));
+      handleStatusMessage(t("common.noPermission"), { key: "create-share", type: "error", duration: 4000 });
     } else if (error.message && error.message.includes("内容过大")) {
-      handleStatusMessage(t("markdown.messages.contentTooLarge"));
+      handleStatusMessage(t("markdown.messages.contentTooLarge"), { key: "create-share", type: "error", duration: 4000 });
     } else {
-      handleStatusMessage(`${t("markdown.messages.createFailed")}: ${error.message || t("markdown.messages.unknownError")}`);
+      handleStatusMessage(`${t("markdown.messages.createFailed")}: ${error.message || t("markdown.messages.unknownError")}`, { key: "create-share", type: "error", duration: 4000 });
     }
   } finally {
     isSubmitting.value = false;
@@ -498,7 +501,10 @@ onUnmounted(() => {
 }
 .mode-btn:hover{color:var(--cp-text) !important;background:color-mix(in srgb,var(--cp-glow-a) 42%,transparent) !important;transform:translateY(-1px);border-color:color-mix(in srgb,var(--cp-glow-b) 55%,transparent)}
 .mode-btn:active{transform:scale(.97)}
-/* 编辑区玻璃大卡：全页视觉重心 */
+/* 编辑区玻璃大卡：全页视觉重心。
+   注意：此处禁止 backdrop-filter/filter/transform——它们会为 Vditor 的
+   position:fixed 全屏建立 containing block，使全屏锚在卡片而非视口。
+   玻璃观感改由半透明渐变背景 + 渐变描边 + 阴影 + 顶部高光保留，边界过渡色不硬切。 */
 .editor-card{
   position:relative;
   padding:clamp(.85rem,2.6vw,1.6rem);
@@ -506,7 +512,6 @@ onUnmounted(() => {
   background:
     linear-gradient(168deg,color-mix(in srgb,var(--cp-surface) 96%,transparent),color-mix(in srgb,var(--cp-glow-a) 22%,var(--cp-surface))) padding-box,
     linear-gradient(140deg,color-mix(in srgb,var(--cp-glow-b) 80%,transparent),color-mix(in srgb,var(--cp-border) 85%,transparent) 42%,color-mix(in srgb,var(--cp-glow-c) 65%,transparent)) border-box;
-  -webkit-backdrop-filter:blur(22px) saturate(1.55);backdrop-filter:blur(22px) saturate(1.55);
   box-shadow:var(--cp-elev-2),0 24px 64px -28px color-mix(in srgb,var(--cp-glow-b) 60%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 22%,transparent);
   transition:box-shadow .5s var(--b-ease);
 }
