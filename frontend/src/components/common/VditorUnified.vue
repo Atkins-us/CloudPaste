@@ -255,32 +255,47 @@ const exitFullscreen = () => {
 };
 
 // Esc 处理：下拉/表情/标题等面板开着时先关面板，再按一次才退出全屏。
+// 返回是否已处理（关了面板或退了全屏）。
+const getOpenPanels = (container) =>
+  [...container.querySelectorAll(".vditor-panel, .vditor-hint")].filter((el) => {
+    // 本组件转 fixed 的面板带 data-cp-panel-fixed 标记，打开状态以标记为准，
+    // 不依赖计算样式/几何（标题面板曾被漏检，Esc 直接退全屏且面板仍开）。
+    if (el.dataset.cpPanelFixed) return true;
+    const cs = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return cs.display !== "none" && cs.visibility !== "hidden" && rect.height > 0 && rect.width > 0;
+  });
 const handleEsc = () => {
   const container = document.getElementById(vditorId);
-  if (!container) return;
-  // 不能用 offsetParent 判断：position:fixed 的面板 offsetParent 为 null 会漏检
-  // （标题面板即如此，Esc 直接退全屏且面板仍开）；用计算样式 + 几何尺寸判断。
-  const openPanels = [...container.querySelectorAll(".vditor-panel")].filter((el) => {
-    const cs = getComputedStyle(el);
-    return cs.display !== "none" && cs.visibility !== "hidden" && el.getBoundingClientRect().height > 0;
-  });
+  if (!container) return false;
+  const openPanels = getOpenPanels(container);
   if (openPanels.length) {
     openPanels.forEach((el) => (el.style.display = "none"));
     lastEscHandledAt = Date.now();
-    return;
+    return true;
   }
-  if (exitFullscreen()) lastEscHandledAt = Date.now();
+  if (exitFullscreen()) {
+    lastEscHandledAt = Date.now();
+    return true;
+  }
+  return false;
 };
 
-// Vditor 的 options.esc 只在编辑区获焦时触发；焦点在工具栏按钮上时靠此监听兜底。
-// 与 options.esc 同一次按键会先后触发，用时间戳去重，避免关面板后同按退出全屏。
+// Esc 必须在捕获阶段拦截：Vditor 自身 hotkey（编辑区获焦时调 options.esc）
+// 与冒泡到 window 的兜底监听顺序不可靠，标题面板开着时曾同按既退全屏又留面板。
+// 捕获阶段先于 Vditor 处理并 stopPropagation，一次按键只做一件事：
+// 有面板先关面板（全屏/非全屏一致），无面板且全屏才退出；都不是则放行不拦截。
 const onWindowKeydown = (e) => {
   if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
   if (dialogState.isOpen) return;
-  if (Date.now() - lastEscHandledAt < 80) return;
   const container = document.getElementById(vditorId);
-  if (!container || !getFullscreenEl()) return;
-  if (e.target !== document.body && e.target !== container && !container.contains(e.target)) return;
+  if (!container) return;
+  const inContainer =
+    e.target === document.body || e.target === container || container.contains(e.target);
+  if (!inContainer && !getFullscreenEl()) return;
+  if (!getOpenPanels(container).length && !getFullscreenEl()) return;
+  e.preventDefault();
+  e.stopPropagation();
   handleEsc();
 };
 
@@ -291,6 +306,7 @@ const onWindowKeydown = (e) => {
 // 移动 DOM 节点不影响 Vditor 内部引用与已绑定的事件监听。
 let fullscreenObserver = null;
 let fullscreenPlaceholder = null;
+let preFullscreenScrollY = null;
 const restoreFromFullscreenHost = () => {
   const container = document.getElementById(vditorId);
   if (container && fullscreenPlaceholder?.parentNode) {
@@ -304,6 +320,7 @@ const syncFullscreenHost = () => {
   if (!container) return;
   const isFullscreen = container.classList.contains("vditor--fullscreen");
   if (isFullscreen && container.parentNode !== document.body) {
+    preFullscreenScrollY = window.scrollY;
     fullscreenPlaceholder = document.createComment("cp-vditor-fullscreen-anchor");
     container.parentNode.insertBefore(fullscreenPlaceholder, container);
     document.body.appendChild(container);
@@ -311,6 +328,12 @@ const syncFullscreenHost = () => {
   } else if (!isFullscreen && fullscreenPlaceholder) {
     restoreFromFullscreenHost();
     window.dispatchEvent(new Event("resize"));
+    // 退出全屏后恢复进入前的页面滚动位置（移宿主会让滚动回顶部）
+    if (preFullscreenScrollY != null) {
+      const y = preFullscreenScrollY;
+      preFullscreenScrollY = null;
+      requestAnimationFrame(() => window.scrollTo(0, y));
+    }
   }
 };
 const observeFullscreen = () => {
@@ -876,7 +899,7 @@ watch(
 
 // 组件挂载
 onMounted(async () => {
-  window.addEventListener("keydown", onWindowKeydown);
+  window.addEventListener("keydown", onWindowKeydown, true);
   if (!props.isPlainTextMode) {
     await nextTick();
 
@@ -909,7 +932,7 @@ onMounted(async () => {
 
 // 组件卸载
 onUnmounted(() => {
-  window.removeEventListener("keydown", onWindowKeydown);
+  window.removeEventListener("keydown", onWindowKeydown, true);
   fullscreenObserver?.disconnect();
   fullscreenObserver = null;
   stopObservePanels();
