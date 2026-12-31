@@ -205,11 +205,30 @@ const enhanceToolbar = () => {
 
 // 工具栏点击拦截：无光标时提示并聚焦；无选区插入链接时给可见占位文字
 const NEEDS_CURSOR = ["bold", "italic", "strike", "link", "list", "ordered-list", "check", "quote", "code", "inline-code", "table", "line", "headings", "emoji", "insert-before", "insert-after", "outdent", "indent"];
+// 进入全屏前的滚动位置与编辑器高度，必须在 Vditor 给容器加
+// .vditor--fullscreen（position:fixed 脱离文档流）之前捕获：
+// class 一生效页面高度骤减，浏览器先把 scrollY 钳制回顶部附近，
+// 之后（MutationObserver 里）再读 window.scrollY 读到的已是钳制后的值，
+// 这正是第四轮 rAF 恢复滚动位置始终失败的原因。
+let preFullscreenScrollY = null;
+let preFullscreenHeight = null;
 const onToolbarClickCapture = (e) => {
   const btn = e.target.closest?.(".vditor-toolbar button[data-type]");
   if (!btn || !editor) return;
   const type = btn.getAttribute("data-type");
   const container = document.getElementById(vditorId);
+  if (type === "fullscreen" && container && !container.classList.contains("vditor--fullscreen")) {
+    // 捕获阶段先于 Vditor 自身的点击处理，此时容器仍在文档流中
+    preFullscreenScrollY = window.scrollY;
+    preFullscreenHeight = container.offsetHeight;
+    // 若这次点击最终没进入全屏，清掉预存值避免下次误用
+    setTimeout(() => {
+      if (!container.classList.contains("vditor--fullscreen")) {
+        preFullscreenScrollY = null;
+        preFullscreenHeight = null;
+      }
+    }, 600);
+  }
   const sel = window.getSelection();
   const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
   const inEditor = !!(range && container && container.contains(range.startContainer) && !btn.contains(range.startContainer));
@@ -306,7 +325,6 @@ const onWindowKeydown = (e) => {
 // 移动 DOM 节点不影响 Vditor 内部引用与已绑定的事件监听。
 let fullscreenObserver = null;
 let fullscreenPlaceholder = null;
-let preFullscreenScrollY = null;
 const restoreFromFullscreenHost = () => {
   const container = document.getElementById(vditorId);
   if (container && fullscreenPlaceholder?.parentNode) {
@@ -320,19 +338,34 @@ const syncFullscreenHost = () => {
   if (!container) return;
   const isFullscreen = container.classList.contains("vditor--fullscreen");
   if (isFullscreen && container.parentNode !== document.body) {
-    preFullscreenScrollY = window.scrollY;
-    fullscreenPlaceholder = document.createComment("cp-vditor-fullscreen-anchor");
+    // 占位块保留编辑器原高度：全屏期间页面高度不变，滚动位置不被钳制，
+    // 退出时天然回到原处；注释节点零高度会让页面塌缩、scrollY 被钳到顶部。
+    fullscreenPlaceholder = document.createElement("div");
+    fullscreenPlaceholder.setAttribute("aria-hidden", "true");
+    fullscreenPlaceholder.dataset.cpVditorFullscreenAnchor = "1";
+    const cs = getComputedStyle(container);
+    fullscreenPlaceholder.style.cssText =
+      `height:${preFullscreenHeight ?? 0}px;width:100%;visibility:hidden;` +
+      `margin-top:${cs.marginTop};margin-bottom:${cs.marginBottom};`;
     container.parentNode.insertBefore(fullscreenPlaceholder, container);
     document.body.appendChild(container);
     window.dispatchEvent(new Event("resize"));
   } else if (!isFullscreen && fullscreenPlaceholder) {
     restoreFromFullscreenHost();
     window.dispatchEvent(new Event("resize"));
-    // 退出全屏后恢复进入前的页面滚动位置（移宿主会让滚动回顶部）
+    // 兜底恢复进入前的滚动位置：html 有 scroll-behavior:smooth，
+    // 必须 behavior:"instant" 立即到位；双 rAF 等布局稳定后再校准一次。
     if (preFullscreenScrollY != null) {
       const y = preFullscreenScrollY;
       preFullscreenScrollY = null;
-      requestAnimationFrame(() => window.scrollTo(0, y));
+      preFullscreenHeight = null;
+      const restore = () => {
+        if (Math.abs(window.scrollY - y) > 2) {
+          window.scrollTo({ top: y, left: 0, behavior: "instant" });
+        }
+      };
+      requestAnimationFrame(() => requestAnimationFrame(restore));
+      setTimeout(restore, 80);
     }
   }
 };
