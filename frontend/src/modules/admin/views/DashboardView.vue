@@ -11,6 +11,7 @@ import { useThemeMode } from "@/composables/core/useThemeMode.js";
 import { useStorageTypePresentation } from "@/modules/admin/storage/useStorageTypePresentation.js";
 import { IconChartBar, IconChevronDown, IconCircleStack, IconClock, IconCloud, IconDelete, IconDocument, IconDocumentText, IconFolder, IconKey, IconLockClosed, IconRefresh, IconServerStack } from "@/components/icons";
 import { createLogger } from "@/utils/logger.js";
+import AnimatedNumber from "@/components/common/AnimatedNumber.vue";
 
 // 注册Chart.js组件
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend);
@@ -783,7 +784,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
               {{ t("admin.dashboard.totalPastes") }}
             </p>
             <p class="mt-1 text-2xl font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">
-              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ statsData.totalPastes }}</span>
+              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><AnimatedNumber v-else :value="statsData.totalPastes" />
             </p>
           </div>
           <div class="h-12 w-12 rounded-lg flex items-center justify-center" :class="darkMode ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-600'">
@@ -800,7 +801,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
               {{ t("admin.dashboard.totalFiles") }}
             </p>
             <p class="mt-1 text-2xl font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">
-              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ statsData.totalFiles }}</span>
+              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><AnimatedNumber v-else :value="statsData.totalFiles" />
             </p>
           </div>
           <div class="h-12 w-12 rounded-lg flex items-center justify-center" :class="darkMode ? 'bg-green-500/20 text-green-400' : 'bg-green-100 text-green-600'">
@@ -817,7 +818,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
               {{ t("admin.dashboard.totalApiKeys") }}
             </p>
             <p class="mt-1 text-2xl font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">
-              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ statsData.totalApiKeys }}</span>
+              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><AnimatedNumber v-else :value="statsData.totalApiKeys" />
             </p>
           </div>
           <div class="h-12 w-12 rounded-lg flex items-center justify-center" :class="darkMode ? 'bg-purple-500/20 text-purple-400' : 'bg-purple-100 text-purple-600'">
@@ -834,7 +835,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
               {{ t("admin.dashboard.totalStorageConfigs") }}
             </p>
             <p class="mt-1 text-2xl font-semibold" :class="darkMode ? 'text-white' : 'text-gray-800'">
-              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><span v-else>{{ statsData.totalStorageConfigs }}</span>
+              <span v-if="!hasLoaded" class="cp-skeleton inline-block" style="width:56px;height:28px;vertical-align:middle" aria-hidden="true"></span><AnimatedNumber v-else :value="statsData.totalStorageConfigs" />
             </p>
           </div>
           <div class="h-12 w-12 rounded-lg flex items-center justify-center" :class="darkMode ? 'bg-orange-500/20 text-orange-400' : 'bg-orange-100 text-orange-600'">
@@ -919,7 +920,7 @@ useEventListener(window, "languageChanged", handleLanguageChange);
                   : (darkMode ? 'text-blue-300' : 'text-blue-600'),
             ]"
           >
-            {{ currentBucketData.usagePercent }}%
+            <AnimatedNumber :value="currentBucketData.usagePercent" suffix="%" />
           </span>
           <span v-else class="text-sm font-medium" :class="darkMode ? 'text-gray-300' : 'text-gray-600'">
             {{ t("admin.dashboard.unlimited") }}

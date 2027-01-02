@@ -406,3 +406,34 @@ input:disabled,select:disabled,textarea:disabled{opacity:.55;filter:saturate(.4)
   .file-item__action-btn{width:44px !important;height:44px !important}
   table button,table a{min-height:40px}
 }
+
+/* ===== 动效精修（2027-01-02，借鉴 Motion/Animate UI/dnd kit/NumberFlow 原理，原生实现） ===== */
+/* 按钮按压：按下快、松开弹簧回弹；禁用按钮不再缩放（修复原 button:active 误伤） */
+button:not(:disabled):active{transform:scale(.97);transition-duration:var(--cp-dur-press)}
+.btn-primary:not(:disabled):active,.btn-secondary:not(:disabled):active{transform:translateY(0) scale(.975)}
+button:disabled:active{transform:none}
+/* 触屏无 hover：避免点按后悬停抬升粘滞 */
+@media(hover:none){
+  .btn-primary:hover,.btn-secondary:hover,.card:hover{transform:none}
+}
+/* 开关拇指按压拉伸（Animate UI 式反馈），松开弹簧落位 */
+button[role="switch"]>span{transition:transform var(--cp-dur) var(--cp-ease-spring),width var(--cp-dur-fast) var(--cp-ease)}
+button[role="switch"]:not(:disabled):active>span{width:27px}
+/* 进度条：宽度变化 expo 落位，不再线性爬行/跳变 */
+[role="progressbar"]>div,.uppy-ProgressBar{transition:width .45s var(--cp-ease-expo)}
+/* 数字等宽，滚动/刷新不抖版 */
+.cp-num{font-variant-numeric:tabular-nums}
+/* 拖拽上传悬停反馈（dnd kit 激活态思路）：虚线框收紧+光晕+轻微放大，松手即退 */
+.uppy-Dashboard--isDraggingOver .uppy-Dashboard-inner{
+  border-color:var(--cp-brand-2) !important;
+  box-shadow:var(--cp-elev-2),0 0 0 3px color-mix(in srgb,var(--cp-brand-2) 35%,transparent) !important;
+  transform:scale(1.008);
+}
+.uppy-Dashboard-inner{transition:border-color var(--cp-dur-fast) var(--cp-ease),box-shadow var(--cp-dur) var(--cp-ease),transform var(--cp-dur) var(--cp-ease-spring)}
+/* 文件项入场已封顶；选中态过渡补齐 */
+.file-item{transition:background var(--cp-dur-fast) var(--cp-ease),transform var(--cp-dur) var(--cp-ease),box-shadow var(--cp-dur) var(--cp-ease),border-color var(--cp-dur-fast) var(--cp-ease)}
+@media(hover:hover){.file-item:hover{transform:translateY(-1px)}}
+@media(prefers-reduced-motion:reduce){
+  button:not(:disabled):active{transform:none}
+  .uppy-Dashboard--isDraggingOver .uppy-Dashboard-inner{transform:none}
+}
